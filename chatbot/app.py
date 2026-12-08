@@ -585,9 +585,17 @@ def api_error(message, status_code=400, details=None):
 def chat():
     if not request.is_json:
         return api_error('Request payload must be JSON', 400)
-    user_message = request.json.get('message', '').strip()
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return api_error('Invalid or malformed JSON object payload', 400)
+    raw_message = payload.get('message')
+    if not isinstance(raw_message, str):
+        return api_error('Field "message" must be a string', 400)
+    user_message = raw_message.strip()
     if not user_message:
         return api_error('Message content cannot be empty', 400)
+    if len(user_message) > 2000:
+        return api_error('Message exceeds maximum length of 2000 characters', 400)
     response = generate_chatbot_response(user_message)
     return jsonify({'response': response, 'status': 'success', 'timestamp': datetime.utcnow().isoformat() + 'Z'}), 200
 
@@ -718,12 +726,17 @@ def delete_scan(scan_id):
     user = current_user()
     scan = Scan.query.get_or_404(scan_id)
     if scan.user_id != user.id:
-        return jsonify({'error': 'Unauthorized'}), 403
-    for cs in ChatSession.query.filter_by(scan_id=scan_id).all():
-        ChatMessage.query.filter_by(chat_session_id=cs.id).delete()
-        db.session.delete(cs)
-    db.session.delete(scan)
-    db.session.commit()
+        return api_error('Unauthorized', 403)
+    try:
+        for cs in ChatSession.query.filter_by(scan_id=scan_id).all():
+            ChatMessage.query.filter_by(chat_session_id=cs.id).delete()
+            db.session.delete(cs)
+        db.session.delete(scan)
+        db.session.commit()
+    except Exception as exc:
+        db.session.rollback()
+        app.logger.error(f"Failed to delete scan {scan_id}: {exc}")
+        return api_error('Failed to delete scan record', 500)
     return jsonify({'status': 'deleted'})
 
 # ==============================
@@ -743,10 +756,15 @@ def delete_chat(session_id):
     user      = current_user()
     chat_sess = ChatSession.query.get_or_404(session_id)
     if chat_sess.user_id != user.id:
-        return jsonify({'error': 'Unauthorized'}), 403
-    ChatMessage.query.filter_by(chat_session_id=session_id).delete()
-    db.session.delete(chat_sess)
-    db.session.commit()
+        return api_error('Unauthorized', 403)
+    try:
+        ChatMessage.query.filter_by(chat_session_id=session_id).delete()
+        db.session.delete(chat_sess)
+        db.session.commit()
+    except Exception as exc:
+        db.session.rollback()
+        app.logger.error(f"Failed to delete chat session {session_id}: {exc}")
+        return api_error('Failed to delete chat session', 500)
     return jsonify({'status': 'deleted'})
 
 @app.route('/uploads/<path:filename>')
@@ -816,6 +834,14 @@ def handle_not_found(e):
     if request.path.startswith('/api/') or request.is_json:
         return jsonify({"error": "Not Found", "message": "Resource not found.", "status": 404}), 404
     return render_template('errors/404.html', error_message=getattr(e, 'description', None)), 404
+
+
+@app.errorhandler(405)
+def handle_method_not_allowed(e):
+    app.logger.warning(f"405 Method Not Allowed: {request.method} {request.path}")
+    if request.path.startswith('/api/') or request.is_json:
+        return api_error("Method Not Allowed", 405, details={"method": request.method, "path": request.path})
+    return render_template('errors/400.html', error_message="HTTP method not allowed for this endpoint."), 405
 
 
 @app.errorhandler(413)

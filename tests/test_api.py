@@ -8,6 +8,7 @@ def api_users():
     app.config['TESTING'] = True
     app.config['WTF_CSRF_ENABLED'] = False
     with app.app_context():
+        db.create_all()
         u1 = User(name="Clinician One", email=f"c1_{uuid.uuid4().hex[:8]}@hospital.org", password="HashedPassword1!")
         u2 = User(name="Clinician Two", email=f"c2_{uuid.uuid4().hex[:8]}@hospital.org", password="HashedPassword2!")
         db.session.add_all([u1, u2])
@@ -184,3 +185,37 @@ def test_unsupported_http_methods(api_users):
     # PUT on login returns 405
     resp_put_login = client.put('/login')
     assert resp_put_login.status_code == 405
+
+
+def test_api_chat_payload_validation_and_405_json(api_users):
+    u1_id, _ = api_users
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess['user_id'] = u1_id
+
+    # Malformed JSON body
+    resp_bad_json = client.post('/api/chat', data="{invalid-json", content_type="application/json")
+    assert resp_bad_json.status_code == 400
+    assert resp_bad_json.get_json()['status'] == 400
+
+    # Non-dict JSON payload
+    resp_list = client.post('/api/chat', json=["hello"])
+    assert resp_list.status_code == 400
+    assert "JSON object" in resp_list.get_json()['error']
+
+    # Non-string message field
+    resp_int = client.post('/api/chat', json={"message": 12345})
+    assert resp_int.status_code == 400
+    assert "must be a string" in resp_int.get_json()['error']
+
+    # Overly long message
+    resp_long = client.post('/api/chat', json={"message": "x" * 2005})
+    assert resp_long.status_code == 400
+    assert "maximum length" in resp_long.get_json()['error']
+
+    # 405 on /api/* returns standardized JSON error
+    resp_405 = client.post('/api/scans')
+    assert resp_405.status_code == 405
+    data_405 = resp_405.get_json()
+    assert data_405['status'] == 405
+    assert data_405['error'] == "Method Not Allowed"
