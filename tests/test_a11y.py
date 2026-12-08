@@ -18,6 +18,7 @@ def auth_client():
     app.config['WTF_CSRF_ENABLED'] = False
     with app.test_client() as client:
         with app.app_context():
+            db.create_all()
             unique_email = f"a11y_{uuid.uuid4().hex[:8]}@hospital.org"
             user = User(name="Accessibility Tester", email=unique_email, password="SecurePass123!")
             db.session.add(user)
@@ -68,3 +69,13 @@ def test_dashboard_responsive_table_container(auth_client):
     html = resp.data.decode('utf-8')
     # Table must either be empty-state or wrapped in responsive overflow
     assert 'table-responsive' in html or 'empty-state' in html
+
+
+def test_stylesheet_accessibility_and_print_rules():
+    with app.test_client() as client:
+        resp = client.get('/static/css/style.css')
+        assert resp.status_code == 200
+        css = resp.data.decode('utf-8')
+        assert 'focus-visible' in css
+        assert 'prefers-reduced-motion' in css
+        assert '@media print' in css
