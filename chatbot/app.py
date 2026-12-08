@@ -339,9 +339,12 @@ def generate_chatbot_response(user_message):
                 model="llama-3.3-70b-versatile",
                 messages=messages,
                 temperature=0.5,
-                max_tokens=1024
+                max_tokens=1024,
+                timeout=15.0
             )
-            reply = completion.choices[0].message.content.strip()
+            choices = getattr(completion, 'choices', None) or []
+            if choices and getattr(choices[0], 'message', None) and choices[0].message.content:
+                reply = choices[0].message.content.strip()
         except Exception as e:
             err_str = str(e).lower()
             if "rate_limit" in err_str or "429" in err_str:
