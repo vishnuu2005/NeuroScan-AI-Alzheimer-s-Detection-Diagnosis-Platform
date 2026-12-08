@@ -58,21 +58,27 @@ def generate_local_clinical_response(user_message, stage="NonDemented", confiden
     Offline clinical decision-support fallback.
     Answers patient and clinician inquiries using structured GDS guidelines when external LLMs are unreachable.
     """
-    msg_lower = user_message.lower()
+    msg_lower = str(user_message or "").strip().lower()
     stage_key = stage if stage in GDS_STAGES else "NonDemented"
     stage_data = GDS_STAGES[stage_key]
     stage_title = stage_data["title"]
+
+    try:
+        safe_conf = max(0.0, min(100.0, float(confidence)))
+    except (TypeError, ValueError):
+        safe_conf = 0.0
 
     # Intent 1: Symptoms and clinical signs
     if any(w in msg_lower for w in ["symptom", "signs", "behavior", "memory", "forget", "notice"]):
         symptoms_md = "\n".join([f"- **{s}**" for s in stage_data["symptoms"]])
         return (
             f"## Clinical Symptom Profile: {stage_title}\n\n"
-            f"Based on the classified neuroimaging stage (**{stage_key}**, {confidence:.1f}% confidence), characteristic clinical observations include:\n\n"
+            f"Based on the classified neuroimaging stage (**{stage_key}**, {safe_conf:.1f}% confidence), characteristic clinical observations include:\n\n"
             f"{symptoms_md}\n\n"
             f"### Next Clinical Step\n"
             f"- Correlate these observations with a standardized cognitive assessment (such as the MoCA or MMSE).\n"
-            f"- Document changes over 6-month intervals with a primary care physician or neurologist."
+            f"- Document changes over 6-month intervals with a primary care physician or neurologist.\n\n"
+            f"*Note: This information is educational and does not replace a clinical diagnosis.*"
         )
 
     # Intent 2: Treatments and therapeutics
@@ -86,7 +92,8 @@ def generate_local_clinical_response(user_message, stage="NonDemented", confiden
             f"- **Lifestyle Interventions:** Intensive cardiovascular management, Mediterranean/MIND dietary intervention, and targeted cognitive rehabilitation.\n\n"
             f"### Recommended Questions for Your Neurologist\n"
             f"1. *Are disease-modifying therapies or clinical trials appropriate for my specific biomarker profile?*\n"
-            f"2. *What non-pharmacological interventions are most beneficial at this stage?*"
+            f"2. *What non-pharmacological interventions are most beneficial at this stage?*\n\n"
+            f"*Note: This information is educational and does not replace a clinical diagnosis.*"
         )
 
     # Intent 3: Lifestyle, prevention, and brain health
@@ -97,7 +104,8 @@ def generate_local_clinical_response(user_message, stage="NonDemented", confiden
             f"- **Aerobic Exercise:** 150 minutes per week of moderate-intensity activity stimulates BDNF (brain-derived neurotrophic factor).\n"
             f"- **MIND / Mediterranean Diet:** Emphasize leafy greens, berries, whole grains, nuts, and omega-3 fatty acids; minimize saturated fats and refined sugars.\n"
             f"- **Sleep Architecture:** Consistent 7–8 hours of restorative sleep aids glymphatic clearance of neurotoxic metabolites.\n"
-            f"- **Cognitive Reserve:** Engage in novel intellectual challenges, multilingual activities, and continuous learning."
+            f"- **Cognitive Reserve:** Engage in novel intellectual challenges, multilingual activities, and continuous learning.\n\n"
+            f"*Note: Discuss personalized lifestyle changes with your healthcare provider.*"
         )
 
     # Intent 4: Caregiver and family support
@@ -108,14 +116,40 @@ def generate_local_clinical_response(user_message, stage="NonDemented", confiden
             f"- **Home Safety:** Ensure adequate lighting, eliminate trip hazards, and evaluate medication dispensing systems.\n"
             f"- **Communication Strategies:** Speak in clear, calm sentences, allow ample time for responses, and validate emotional experiences.\n"
             f"- **Caregiver Respite:** Connect with local Alzheimer's Association chapters and support groups to prevent caregiver fatigue.\n"
-            f"- **Legal & Financial Planning:** Establish advance healthcare directives, power of attorney, and care preferences early."
+            f"- **Legal & Financial Planning:** Establish advance healthcare directives, power of attorney, and care preferences early.\n\n"
+            f"*Note: This information is educational and does not replace professional care planning.*"
+        )
+
+    # Intent 5: Diagnostic evaluation and biomarkers
+    if any(w in msg_lower for w in ["diagnos", "biomarker", "mmse", "moca", "pet", "csf", "accuracy", "mri"]):
+        return (
+            f"## Diagnostic Workup & Biomarker Context: {stage_title}\n\n"
+            f"NeuroScan AI analyzes a 2D MRI slice (**{stage_key}**, {safe_conf:.1f}% model confidence) as an assistive screening aid, not a standalone diagnosis.\n\n"
+            f"### Standard Clinical Evaluation Components\n"
+            f"- **Cognitive Screening:** Standardized assessments such as **MMSE** or **MoCA** evaluated by a clinician.\n"
+            f"- **Structural Neuroimaging:** Full 3D volumetric MRI reviewed by a neuroradiologist for medial temporal lobe atrophy.\n"
+            f"- **Biomarker Confirmation:** Amyloid PET imaging, CSF analysis, or blood-based biomarkers (such as p-tau217) where clinically indicated.\n\n"
+            f"*Note: Always review imaging findings with a board-certified neurologist.*"
+        )
+
+    # Intent 6: Staging and progression outlook
+    if any(w in msg_lower for w in ["stage", "gds", "progress", "prognosis", "expect", "future"]):
+        rec_md = "\n".join([f"- {r}" for r in stage_data["recommendations"]])
+        return (
+            f"## Staging & Progression Overview: {stage_title}\n\n"
+            f"**Neuroimaging Classification:** `{stage_key}` ({safe_conf:.1f}% confidence)\n\n"
+            f"### Clinical Context\n"
+            f"{stage_data['description']}\n\n"
+            f"### Suggested Follow-Up Steps\n"
+            f"{rec_md}\n\n"
+            f"*Note: Individual progression varies significantly; consult your neurologist for longitudinal assessment.*"
         )
 
     # Default: Comprehensive clinical overview
     rec_md = "\n".join([f"- {r}" for r in stage_data["recommendations"]])
     return (
         f"## Clinical Consultation: {stage_title}\n\n"
-        f"**Neuroimaging Stage:** `{stage_key}` ({confidence:.1f}% confidence)\n\n"
+        f"**Neuroimaging Stage:** `{stage_key}` ({safe_conf:.1f}% confidence)\n\n"
         f"### Pathological & Anatomical Context\n"
         f"{stage_data['description']}\n\n"
         f"### Clinical Recommendations\n"

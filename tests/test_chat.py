@@ -101,3 +101,31 @@ def test_clear_chat_endpoint(auth_client):
     resp = client.post('/clear_chat')
     assert resp.status_code == 200
     assert resp.get_json() == {'status': 'cleared'}
+
+
+def test_local_clinical_response_diagnostics_and_staging():
+    diag_resp = generate_local_clinical_response(
+        user_message="What biomarkers or MMSE tests confirm this MRI?",
+        stage="VeryMildDemented",
+        confidence=79.5
+    )
+    assert "Diagnostic Workup & Biomarker Context" in diag_resp
+    assert "MMSE" in diag_resp
+
+    stage_resp = generate_local_clinical_response(
+        user_message="What is the GDS stage and prognosis?",
+        stage="MildDemented",
+        confidence=82.0
+    )
+    assert "Staging & Progression Overview" in stage_resp
+    assert "GDS Stage 4" in stage_resp
+
+
+def test_local_clinical_response_sanitizes_invalid_inputs():
+    resp = generate_local_clinical_response(
+        user_message=None,
+        stage="UnknownStage",
+        confidence="not-a-number"
+    )
+    assert "## Clinical Consultation:" in resp
+    assert "0.0% confidence" in resp
