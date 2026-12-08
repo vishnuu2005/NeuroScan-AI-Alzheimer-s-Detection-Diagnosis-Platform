@@ -81,38 +81,17 @@ def prepare_chart_dataset(all_probs, predicted_stage=None):
     }
 
 
-def get_confidence_band(confidence):
+def build_report_filename(scan_id=None, stage="Unknown", date_str=None):
     """
-    Classifies a percentage confidence score (0-100) into a clinical certainty band.
-    Returns a dict with band key, human-readable label, and CSS badge class.
+    Builds a deterministic, filesystem-safe PDF report filename.
+    Example: 'neuroscan_report_142_MildDemented_20261208.pdf'.
     """
-    import math
+    import re
+    from datetime import datetime, timezone
 
-    try:
-        score = float(confidence)
-    except (TypeError, ValueError):
-        return {"band": "unknown", "label": "Unavailable", "css_class": "badge-neutral"}
-
-    if math.isnan(score) or math.isinf(score):
-        return {"band": "unknown", "label": "Unavailable", "css_class": "badge-neutral"}
-
-    score = max(0.0, min(100.0, score))
-    if score >= 80.0:
-        return {"band": "high", "label": "High Confidence", "css_class": "badge-success"}
-    if score >= 50.0:
-        return {"band": "moderate", "label": "Moderate Confidence", "css_class": "badge-warning"}
-    return {"band": "low", "label": "Low Confidence", "css_class": "badge-danger"}
-
-
-def format_confidence_display(confidence, decimals=1):
-    """Formats a confidence score as a clamped percentage string (e.g. '87.5%')."""
-    import math
-
-    try:
-        score = float(confidence)
-    except (TypeError, ValueError):
-        return "N/A"
-    if math.isnan(score) or math.isinf(score):
-        return "N/A"
-    clamped = max(0.0, min(100.0, score))
-    return f"{clamped:.{int(decimals)}f}%"
+    safe_stage = re.sub(r"[^a-zA-Z0-9_-]+", "_", str(stage or "Unknown")).strip("_") or "Unknown"
+    stamp = date_str or datetime.now(timezone.utc).strftime("%Y%m%d")
+    safe_stamp = re.sub(r"[^0-9A-Za-z_-]+", "", str(stamp))
+    if scan_id is not None:
+        return f"neuroscan_report_{int(scan_id)}_{safe_stage}_{safe_stamp}.pdf"
+    return f"neuroscan_report_{safe_stage}_{safe_stamp}.pdf"
