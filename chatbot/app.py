@@ -3,6 +3,9 @@ import re
 import os
 import json
 import uuid
+import hmac
+import hashlib
+import base64
 
 # Ensure Matplotlib uses a writable local cache in all environments
 if 'MPLCONFIGDIR' not in os.environ:
@@ -186,18 +189,43 @@ class ChatMessage(db.Model):
 # ==============================
 # Auth Helpers
 # ==============================
+def _verify_bearer_token(auth_header):
+    """Validate an 'Authorization: Bearer <token>' HMAC-SHA256 token and return user_id or None."""
+    if not auth_header or not auth_header.startswith("Bearer "):
+        return None
+    token = auth_header.split(" ", 1)[1].strip()
+    if token.count(".") != 2:
+        return None
+    try:
+        header_b64, payload_b64, sig_b64 = token.split(".")
+        secret = str(app.secret_key).encode("utf-8")
+        expected = base64.urlsafe_b64encode(
+            hmac.new(secret, f"{header_b64}.{payload_b64}".encode("ascii"), hashlib.sha256).digest()
+        ).rstrip(b"=").decode("ascii")
+        if not hmac.compare_digest(sig_b64, expected):
+            return None
+        padded = payload_b64 + "=" * (-len(payload_b64) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(padded).decode("utf-8"))
+        if int(time.time()) > int(payload.get("exp", 0)):
+            return None
+        return int(payload.get("sub"))
+    except Exception:
+        return None
+
+
 def login_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
-        if 'user_id' not in session:
+        if 'user_id' not in session and _verify_bearer_token(request.headers.get('Authorization')) is None:
             flash('Please log in to continue.', 'error')
             return redirect(url_for('login'))
         return f(*args, **kwargs)
     return decorated
 
 def current_user():
-    if 'user_id' in session:
-        return User.query.get(session['user_id'])
+    uid = session.get('user_id') or _verify_bearer_token(request.headers.get('Authorization'))
+    if uid:
+        return User.query.get(uid)
     return None
 
 # ==============================

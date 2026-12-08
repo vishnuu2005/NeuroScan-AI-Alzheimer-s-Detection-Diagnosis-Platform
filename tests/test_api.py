@@ -8,6 +8,7 @@ def api_users():
     app.config['TESTING'] = True
     app.config['WTF_CSRF_ENABLED'] = False
     with app.app_context():
+        db.create_all()
         u1 = User(name="Clinician One", email=f"c1_{uuid.uuid4().hex[:8]}@hospital.org", password="HashedPassword1!")
         u2 = User(name="Clinician Two", email=f"c2_{uuid.uuid4().hex[:8]}@hospital.org", password="HashedPassword2!")
         db.session.add_all([u1, u2])
@@ -184,3 +185,25 @@ def test_unsupported_http_methods(api_users):
     # PUT on login returns 405
     resp_put_login = client.put('/login')
     assert resp_put_login.status_code == 405
+
+
+def test_bearer_token_api_access(api_users):
+    import base64, hashlib, hmac, time
+    u1_id, _ = api_users
+    client = app.test_client()
+
+    h = base64.urlsafe_b64encode(b'{"alg":"HS256","typ":"JWT"}').rstrip(b"=").decode("ascii")
+    p = base64.urlsafe_b64encode(
+        json.dumps({"sub": u1_id, "exp": int(time.time()) + 300}).encode("utf-8")
+    ).rstrip(b"=").decode("ascii")
+    sig = base64.urlsafe_b64encode(
+        hmac.new(str(app.secret_key).encode("utf-8"), f"{h}.{p}".encode("ascii"), hashlib.sha256).digest()
+    ).rstrip(b"=").decode("ascii")
+    token = f"{h}.{p}.{sig}"
+
+    resp = client.get('/api/scans', headers={'Authorization': f'Bearer {token}'})
+    assert resp.status_code == 200
+    assert 'scans' in resp.get_json()
+
+    resp_bad = client.get('/api/scans', headers={'Authorization': 'Bearer invalid.token.sig'})
+    assert resp_bad.status_code == 302
