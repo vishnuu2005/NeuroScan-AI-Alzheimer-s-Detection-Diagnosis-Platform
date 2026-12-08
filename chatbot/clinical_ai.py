@@ -53,18 +53,35 @@ GDS_STAGES = {
     }
 }
 
+def classify_clinical_intent(user_message):
+    """
+    Classifies a patient or clinician question into a structured clinical intent category.
+    Returns one of: 'symptoms', 'treatment', 'lifestyle', 'caregiver', or 'general'.
+    """
+    msg_lower = (user_message or "").lower()
+    if any(w in msg_lower for w in ["symptom", "signs", "behavior", "memory", "forget", "notice"]):
+        return "symptoms"
+    if any(w in msg_lower for w in ["treat", "cure", "medicine", "medication", "drug", "pill", "therapy"]):
+        return "treatment"
+    if any(w in msg_lower for w in ["lifestyle", "diet", "food", "exercise", "prevent", "sleep"]):
+        return "lifestyle"
+    if any(w in msg_lower for w in ["caregiver", "family", "help", "support", "home", "safety", "burnout"]):
+        return "caregiver"
+    return "general"
+
+
 def generate_local_clinical_response(user_message, stage="NonDemented", confidence=90.0, all_probs=None):
     """
     Offline clinical decision-support fallback.
     Answers patient and clinician inquiries using structured GDS guidelines when external LLMs are unreachable.
     """
-    msg_lower = user_message.lower()
+    intent = classify_clinical_intent(user_message)
     stage_key = stage if stage in GDS_STAGES else "NonDemented"
     stage_data = GDS_STAGES[stage_key]
     stage_title = stage_data["title"]
 
     # Intent 1: Symptoms and clinical signs
-    if any(w in msg_lower for w in ["symptom", "signs", "behavior", "memory", "forget", "notice"]):
+    if intent == "symptoms":
         symptoms_md = "\n".join([f"- **{s}**" for s in stage_data["symptoms"]])
         return (
             f"## Clinical Symptom Profile: {stage_title}\n\n"
@@ -76,7 +93,7 @@ def generate_local_clinical_response(user_message, stage="NonDemented", confiden
         )
 
     # Intent 2: Treatments and therapeutics
-    if any(w in msg_lower for w in ["treat", "cure", "medicine", "medication", "drug", "pill", "therapy"]):
+    if intent == "treatment":
         return (
             f"## Therapeutic & Management Overview: {stage_title}\n\n"
             f"**Important:** Pharmacological treatments must always be prescribed and monitored by a qualified physician.\n\n"
@@ -90,7 +107,7 @@ def generate_local_clinical_response(user_message, stage="NonDemented", confiden
         )
 
     # Intent 3: Lifestyle, prevention, and brain health
-    if any(w in msg_lower for w in ["lifestyle", "diet", "food", "exercise", "prevent", "sleep"]):
+    if intent == "lifestyle":
         return (
             f"## Brain Health & Neuroprotective Guidance\n\n"
             f"Regardless of disease staging, evidence demonstrates that active lifestyle interventions support neurological resilience:\n\n"
@@ -101,7 +118,7 @@ def generate_local_clinical_response(user_message, stage="NonDemented", confiden
         )
 
     # Intent 4: Caregiver and family support
-    if any(w in msg_lower for w in ["caregiver", "family", "help", "support", "home", "safety", "burnout"]):
+    if intent == "caregiver":
         return (
             f"## Caregiver Support & Safety Framework\n\n"
             f"Caring for an individual navigating cognitive change requires a structured and compassionate support plan:\n\n"
