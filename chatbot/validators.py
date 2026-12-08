@@ -1,8 +1,28 @@
 import os
 import time
-from PIL import Image
+from PIL import Image, ImageStat
 
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'webp', 'tif', 'tiff'}
+
+
+def check_aspect_ratio(width, height, max_ratio=4.0):
+    """Verify image aspect ratio is within reasonable clinical MRI bounds."""
+    if width <= 0 or height <= 0:
+        return False, "Invalid zero or negative image dimensions"
+    ratio = max(width / height, height / width)
+    if ratio > max_ratio:
+        return False, f"Extreme aspect ratio ({ratio:.2f}:1) exceeds maximum allowed ({max_ratio}:1)."
+    return True, ratio
+
+
+def check_image_variance(pil_image, min_stddev=0.5):
+    """Detect completely blank or uniform-color images unsuitable for MRI inference."""
+    gray = pil_image.convert("L")
+    stat = ImageStat.Stat(gray)
+    stddev = float(stat.stddev[0]) if stat.stddev else 0.0
+    if stddev < min_stddev:
+        return False, f"Image lacks structural contrast (stddev={stddev:.2f}). Upload a valid brain MRI."
+    return True, round(stddev, 2)
 
 def safe_remove(filepath, max_retries=3, delay=0.1):
     """
