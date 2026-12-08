@@ -124,3 +124,33 @@ def generate_local_clinical_response(user_message, stage="NonDemented", confiden
         f"This platform is an assistive AI research tool. MRI classifications require clinical correlation with blood biomarkers (p-tau217), cognitive testing, and neurological examination."
     )
 
+
+CLINICAL_DISCLAIMER_NOTE = (
+    "\n\n---\n"
+    "*Disclaimer: NeuroScan AI provides assistive educational information only and is not a medical diagnosis. "
+    "Consult a qualified neurologist for clinical evaluation.*"
+)
+
+
+def ensure_clinical_disclaimer(response_text: str) -> str:
+    """Appends a concise medical disclaimer if the response does not already include one."""
+    text = str(response_text or "").strip()
+    if not text:
+        return CLINICAL_DISCLAIMER_NOTE.strip()
+    lower = text.lower()
+    if "not a medical diagnosis" in lower or "assistive ai" in lower or "consult a qualified neurologist" in lower:
+        return text
+    return text + CLINICAL_DISCLAIMER_NOTE
+
+
+def get_supported_stages():
+    """Returns structured metadata for all supported GDS clinical staging keys."""
+    return {
+        key: {
+            "title": val["title"],
+            "description": val["description"],
+            "recommendations": list(val["recommendations"]),
+        }
+        for key, val in GDS_STAGES.items()
+    }
+
