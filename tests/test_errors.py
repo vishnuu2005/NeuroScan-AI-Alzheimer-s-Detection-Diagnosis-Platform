@@ -119,3 +119,24 @@ def test_api_scans_retrieval(client):
 def test_clinical_audit_event_logging():
     """Verify log_clinical_event executes safely and records structured trail."""
     log_clinical_event("TEST_DIAGNOSTIC_EXECUTION", user_id=999, details="Automated unit validation")
+
+
+def test_login_emits_clinical_audit_events(client, monkeypatch):
+    """Verify failed and successful logins emit structured clinical audit events."""
+    import chatbot.app as app_module
+
+    events = []
+    monkeypatch.setattr(app_module, "log_clinical_event", lambda evt, user_id=None, details=None: events.append((evt, user_id)))
+
+    client.post('/login', data={'email': 'missing@clinic.org', 'password': 'WrongPassword1!'})
+    assert ("LOGIN_FAILED", None) in events
+
+    with app.app_context():
+        from werkzeug.security import generate_password_hash
+        u = User(name="Audit Doc", email="audit_doc@clinic.org", password=generate_password_hash("AuditPass123!"))
+        db.session.add(u)
+        db.session.commit()
+        uid = u.id
+
+    client.post('/login', data={'email': 'audit_doc@clinic.org', 'password': 'AuditPass123!'})
+    assert ("LOGIN_SUCCESS", uid) in events

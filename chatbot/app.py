@@ -396,7 +396,9 @@ def login():
             session.permanent    = True
             session['user_id']   = user.id
             session['user_name'] = user.name
+            log_clinical_event("LOGIN_SUCCESS", user_id=user.id)
             return redirect(url_for('dashboard'))
+        log_clinical_event("LOGIN_FAILED", details="invalid_credentials")
         flash('Invalid email or password.', 'error')
     return render_template('login.html')
 
@@ -546,6 +548,7 @@ def index():
             session['all_probs']  = all_probs
             session['scan_db_id'] = scan.id
             session.pop('chat_session_id', None)
+            log_clinical_event("SCAN_ANALYZED", user_id=user.id, details=f"scan_id={scan.id} stage={prediction}")
 
         except Exception as e:
             app.logger.error(f"Inference processing failed: {e}", exc_info=True)
@@ -686,6 +689,7 @@ def download_report_by_id(scan_id):
         model_version=scan.model_version or "ResNet18-Adaptive",
         reference_id=f"NS-SCAN-{scan.id:06d}"
     )
+    log_clinical_event("REPORT_DOWNLOADED", user_id=user.id, details=f"scan_id={scan.id}")
     return send_file(stream, as_attachment=True,
                      download_name=f'neuroscan_report_scan_{scan_id}.pdf',
                      mimetype='application/pdf')
