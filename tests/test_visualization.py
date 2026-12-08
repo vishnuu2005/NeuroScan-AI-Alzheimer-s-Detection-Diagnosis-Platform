@@ -1,6 +1,13 @@
 import json
 import pytest
-from chatbot.formatters import format_stage_label, get_risk_tier, prepare_chart_dataset, CLINICAL_ORDER
+from chatbot.formatters import (
+    format_stage_label,
+    get_risk_tier,
+    get_confidence_badge,
+    compute_confidence_margin,
+    prepare_chart_dataset,
+    CLINICAL_ORDER,
+)
 
 def test_format_stage_label():
     assert format_stage_label("NonDemented") == "Non-Demented"
@@ -56,3 +63,21 @@ def test_chart_dataset_sanitization():
     dumped = json.dumps(ds)
     loaded = json.loads(dumped)
     assert len(loaded["values"]) == 2
+
+
+def test_confidence_badge_and_margin_helpers():
+    assert get_confidence_badge(92.4) == "high"
+    assert get_confidence_badge(65.0) == "moderate"
+    assert get_confidence_badge(35.0) == "low"
+    assert get_confidence_badge("invalid") == "low"
+
+    clear_margin = compute_confidence_margin({"NonDemented": 85.0, "VeryMildDemented": 10.0, "MildDemented": 5.0})
+    assert clear_margin["top_margin"] == 75.0
+    assert clear_margin["is_borderline"] is False
+
+    borderline = compute_confidence_margin({"NonDemented": 46.0, "VeryMildDemented": 40.0})
+    assert borderline["top_margin"] == 6.0
+    assert borderline["is_borderline"] is True
+
+    ds_invalid = prepare_chart_dataset({"NonDemented": "bad-float", "MildDemented": 120.0})
+    assert ds_invalid["values"] == [0.0, 100.0]

@@ -36,12 +36,51 @@ def get_risk_tier(stage_key):
     }
     return mapping.get(stage_key, "unknown")
 
+def get_confidence_badge(confidence):
+    """Categorizes numeric confidence score into high, moderate, or low certainty tier."""
+    try:
+        val = max(0.0, min(100.0, float(confidence)))
+    except (TypeError, ValueError):
+        return "low"
+    if val >= 80.0:
+        return "high"
+    if val >= 50.0:
+        return "moderate"
+    return "low"
+
+
+def compute_confidence_margin(all_probs, borderline_threshold=15.0):
+    """
+    Computes the margin between top-1 and top-2 predicted class probabilities.
+    Flags borderline predictions when the winning margin is below borderline_threshold.
+    """
+    if not isinstance(all_probs, dict) or not all_probs:
+        return {"top_margin": 0.0, "is_borderline": True}
+
+    scores = []
+    for raw_val in all_probs.values():
+        try:
+            scores.append(max(0.0, min(100.0, float(raw_val))))
+        except (TypeError, ValueError):
+            continue
+
+    if not scores:
+        return {"top_margin": 0.0, "is_borderline": True}
+
+    scores.sort(reverse=True)
+    margin = round(scores[0] - (scores[1] if len(scores) > 1 else 0.0), 2)
+    return {
+        "top_margin": margin,
+        "is_borderline": margin < borderline_threshold
+    }
+
+
 def prepare_chart_dataset(all_probs, predicted_stage=None):
     """
     Transforms raw probability dictionary into ordered, colored dataset for Chart.js.
     Aligns classes in progressive clinical severity order.
     """
-    if not all_probs:
+    if not isinstance(all_probs, dict) or not all_probs:
         return {"labels": [], "display_labels": [], "values": [], "bg_colors": [], "border_colors": []}
 
     ordered_keys = [k for k in CLINICAL_ORDER if k in all_probs]
@@ -57,8 +96,11 @@ def prepare_chart_dataset(all_probs, predicted_stage=None):
     border_colors = []
 
     for key in ordered_keys:
-        val = round(float(all_probs[key]), 2)
-        labels.append(key)
+        try:
+            val = round(max(0.0, min(100.0, float(all_probs[key]))), 2)
+        except (TypeError, ValueError):
+            val = 0.0
+        labels.append(str(key))
         display_labels.append(format_stage_label(key))
         values.append(val)
         tier_cfg = TIER_COLORS.get(key, {"bg": "rgba(14, 165, 233, 0.7)", "border": "rgba(56, 189, 248, 1.0)"})
