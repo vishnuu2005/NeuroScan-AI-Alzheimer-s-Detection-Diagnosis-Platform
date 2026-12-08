@@ -33,6 +33,33 @@ def allowed_file(filename):
     ext = filename.rsplit('.', 1)[1].lower()
     return ext in ALLOWED_EXTENSIONS
 
+
+def sanitize_upload_filename(filename, max_length=120):
+    """
+    Normalizes an uploaded filename by stripping directory traversal, null bytes,
+    and unsafe characters while preserving a clean extension.
+    """
+    import re
+
+    if not filename or not isinstance(filename, str):
+        return "scan_upload.png"
+
+    cleaned = filename.replace("\x00", "").replace("\\", "/").split("/")[-1].strip()
+    if not cleaned or cleaned in {".", ".."}:
+        return "scan_upload.png"
+
+    if "." in cleaned:
+        stem, ext = cleaned.rsplit(".", 1)
+        ext = re.sub(r"[^a-zA-Z0-9]", "", ext).lower()
+    else:
+        stem, ext = cleaned, ""
+
+    stem = re.sub(r"[^a-zA-Z0-9._-]+", "_", stem).strip("._-") or "scan_upload"
+    if ext:
+        max_stem = max(1, max_length - len(ext) - 1)
+        return f"{stem[:max_stem]}.{ext}"
+    return stem[:max_length]
+
 def verify_magic_bytes(stream_or_path):
     """
     Examines file header magic bytes to verify legitimate image signatures.
@@ -125,4 +152,30 @@ def validate_mri_image(file_storage_or_path, min_dim=64, max_dim=4096):
         }
     except Exception as e:
         return False, f"Corrupted or invalid image file: {str(e)}"
+
+
+SUPPORTED_MRI_MODES = {"L", "LA", "RGB", "RGBA", "I;16"}
+
+
+def validate_image_dimensions_and_mode(
+    width, height, mode, min_dim=64, max_dim=4096, max_aspect_ratio=4.0
+):
+    """
+    Validates MRI image dimensions, aspect ratio, and Pillow color mode.
+    Returns (True, None) when valid, or (False, reason) when rejected.
+    """
+    if mode not in SUPPORTED_MRI_MODES:
+        return False, f"Unsupported color mode '{mode}'. Expected one of {sorted(SUPPORTED_MRI_MODES)}."
+
+    if width < min_dim or height < min_dim:
+        return False, f"Image resolution ({width}x{height}) is below minimum {min_dim}x{min_dim}."
+
+    if width > max_dim or height > max_dim:
+        return False, f"Image resolution ({width}x{height}) exceeds maximum {max_dim}x{max_dim}."
+
+    ratio = max(width, height) / max(1, min(width, height))
+    if ratio > max_aspect_ratio:
+        return False, f"Image aspect ratio ({ratio:.2f}:1) exceeds maximum {max_aspect_ratio:.1f}:1."
+
+    return True, None
 

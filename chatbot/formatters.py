@@ -104,3 +104,17 @@ def normalize_stage_probabilities(raw_probs):
         return {stage: 0.0 for stage in CLINICAL_ORDER}
 
     return {stage: round((val / total) * 100.0, 2) for stage, val in cleaned.items()}
+def build_report_filename(scan_id=None, stage="Unknown", date_str=None):
+    """
+    Builds a deterministic, filesystem-safe PDF report filename.
+    Example: 'neuroscan_report_142_MildDemented_20261208.pdf'.
+    """
+    import re
+    from datetime import datetime, timezone
+
+    safe_stage = re.sub(r"[^a-zA-Z0-9_-]+", "_", str(stage or "Unknown")).strip("_") or "Unknown"
+    stamp = date_str or datetime.now(timezone.utc).strftime("%Y%m%d")
+    safe_stamp = re.sub(r"[^0-9A-Za-z_-]+", "", str(stamp))
+    if scan_id is not None:
+        return f"neuroscan_report_{int(scan_id)}_{safe_stage}_{safe_stamp}.pdf"
+    return f"neuroscan_report_{safe_stage}_{safe_stamp}.pdf"

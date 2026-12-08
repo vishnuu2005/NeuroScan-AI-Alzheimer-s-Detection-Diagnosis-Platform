@@ -62,3 +62,19 @@ def verify_api_token(token: str, secret_key: str = None):
         return True, payload
     except Exception as exc:
         return False, f"Token verification failed: {exc}"
+
+
+def get_token_remaining_seconds(token: str, secret_key: str = None) -> int:
+    """
+    Returns remaining lifetime in seconds for a valid bearer token, or 0 if invalid/expired.
+    """
+    ok, result = verify_api_token(token, secret_key=secret_key)
+    if not ok:
+        return 0
+    exp = int(result.get("exp", 0))
+    return max(0, exp - int(time.time()))
+
+
+def is_token_expiring_soon(token: str, threshold_seconds: int = 300, secret_key: str = None) -> bool:
+    """Returns True if the token is invalid, expired, or expires within threshold_seconds."""
+    return get_token_remaining_seconds(token, secret_key=secret_key) <= max(0, int(threshold_seconds))
