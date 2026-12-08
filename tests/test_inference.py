@@ -80,3 +80,31 @@ def test_prediction_low_confidence_warning(tmp_path):
     assert pred_class == "Uncertain"
     assert warning is not None
     assert "Low confidence" in warning
+
+
+def test_load_model_missing_and_corrupted(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        load_model(str(tmp_path / "nonexistent.pth"))
+
+    bad_ckpt = tmp_path / "corrupted.pth"
+    bad_ckpt.write_bytes(b"not a valid pytorch checkpoint")
+    with pytest.raises(RuntimeError):
+        load_model(str(bad_ckpt))
+
+
+def test_predict_input_validation():
+    model = get_resnet2d(num_classes=4, in_channels=3, sequential_fc=True)
+    model.in_channels = 3
+
+    with pytest.raises(ValueError, match="4D torch.Tensor"):
+        predict(model, torch.randn(3, 224, 224), CLASSES)
+
+    with pytest.raises(ValueError, match="Channel mismatch"):
+        predict(model, torch.randn(1, 1, 224, 224), CLASSES)
+
+    nan_tensor = torch.full((1, 3, 224, 224), float("nan"))
+    with pytest.raises(ValueError, match="NaN or Inf"):
+        predict(model, nan_tensor, CLASSES)
+
+    with pytest.raises(ValueError, match="threshold must be between"):
+        predict(model, torch.randn(1, 3, 224, 224), CLASSES, threshold=1.5)
