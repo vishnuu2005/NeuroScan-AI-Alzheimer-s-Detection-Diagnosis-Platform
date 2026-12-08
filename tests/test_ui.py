@@ -72,6 +72,8 @@ def test_history_page_renders(auth_client):
     assert resp.status_code == 200
     html = resp.data.decode('utf-8')
     assert "Scan History" in html or "History" in html
+    assert 'aria-label="Sign out"' in html
+    assert 'Failed to delete scan record' in html
 
 def test_chat_history_page_renders(auth_client):
     client, _ = auth_client

@@ -84,7 +84,7 @@
           <div class="user-name">{{ current_user.name }}</div>
           <div class="user-role">Medical Professional</div>
         </div>
-        <a href="/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i></a>
+        <a href="/logout" class="logout-btn" aria-label="Sign out"><i class="fas fa-sign-out-alt" aria-hidden="true"></i></a>
       </div>
     </div>
   </aside>
@@ -106,6 +106,7 @@
         <span class="scan-count">{{ scans|length }} total</span>
       </div>
       {% if scans %}
+      <div class="table-responsive" style="overflow-x:auto;">
       <table>
         <thead>
           <tr>
@@ -143,17 +144,18 @@
               </span>
             </td>
             <td style="display:flex;gap:.5rem;align-items:center">
-              <a href="/download_report/{{ scan.id }}" class="action-btn">
-                <i class="fas fa-file-pdf"></i> PDF
+              <a href="/download_report/{{ scan.id }}" class="action-btn" aria-label="Download PDF report for scan #{{ scan.id }}">
+                <i class="fas fa-file-pdf" aria-hidden="true"></i> PDF
               </a>
-              <button class="action-btn danger" onclick="deleteScan({{ scan.id }})">
-                <i class="fas fa-trash-alt"></i>
+              <button class="action-btn danger" onclick="deleteScan({{ scan.id }})" aria-label="Delete scan #{{ scan.id }}">
+                <i class="fas fa-trash-alt" aria-hidden="true"></i>
               </button>
             </td>
           </tr>
           {% endfor %}
         </tbody>
       </table>
+      </div>
       {% else %}
       <div class="empty-state">
         <i class="fas fa-brain"></i>
@@ -167,7 +169,10 @@
     function deleteScan(id) {
       if (!confirm('Delete this scan and its linked chat sessions?')) return;
       fetch(`/delete_scan/${id}`, { method: 'POST' })
-        .then(r => r.json())
+        .then(r => {
+          if (!r.ok) throw new Error('Unable to delete scan.');
+          return r.json();
+        })
         .then(data => {
           if (data.status === 'deleted') {
             const row = document.getElementById(`scan-row-${id}`);
@@ -175,7 +180,8 @@
             row.style.transition = 'opacity 0.3s';
             setTimeout(() => row.remove(), 300);
           }
-        });
+        })
+        .catch(err => alert(err.message || 'Failed to delete scan record.'));
     }
   </script>
 </body>
