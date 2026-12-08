@@ -70,21 +70,34 @@ Sends a message to the AI Clinical Consultation engine (Groq LLaMA 3.3 70B or of
   }
   ```
 - **Error Responses:**
-  - `400 Bad Request`: Payload is not JSON or `message` is empty.
-  - `302 Found`: Unauthenticated session redirected to login.
+  - `400 Bad Request`: Payload is not a JSON object, `message` is missing/non-string, empty, or exceeds 2000 characters.
+  - `401 Unauthorized`: Unauthenticated or expired session on `/api/chat` (returns JSON error).
+  - `302 Found`: Unauthenticated browser session redirected to `/login` on `/chat`.
 
 ---
 
 ### 2.3 Diagnostic Records & History
 
 #### `GET /api/scans`
-Retrieves a paginated list of recent MRI diagnostic evaluations for the authenticated clinician.
+Retrieves a paginated, sortable list of recent MRI diagnostic evaluations strictly scoped to the authenticated clinician.
 
+- **Query Parameters:**
+  - `page` (int, optional, default `1`): 1-indexed page number.
+  - `per_page` (int, optional, default `50`, max `100`): Number of scan records per page.
+  - `sort_by` (string, optional, default `created_at`): One of `created_at`, `confidence`, `prediction`.
+  - `order` (string, optional, default `desc`): `asc` or `desc`.
+  - `stage` (string, optional): Filter by Alzheimer classification stage (e.g., `NonDemented`, `MildDemented`).
 - **Headers:** `Accept: application/json`
 - **Response (`200 OK`):**
   ```json
   {
     "count": 1,
+    "total": 1,
+    "page": 1,
+    "per_page": 50,
+    "pages": 1,
+    "sort_by": "created_at",
+    "order": "desc",
     "scans": [
       {
         "id": 142,
@@ -156,9 +169,31 @@ Streams a PDF diagnostic report for a specific archived scan ID.
 
 ---
 
-## 3. Standard JSON Error Schema
+## 3. System Health & Diagnostics
 
-On all `/api/*` routes and requests with `Accept: application/json`, errors are returned in standard RFC 7807-inspired JSON:
+### `GET /health` (Alias: `GET /api/health`)
+Public readiness and diagnostic probe reporting database connectivity, loaded ResNet18 architecture, and clinical AI service status.
+
+- **Response (`200 OK` or `503 Service Unavailable`):**
+  ```json
+  {
+    "status": "healthy",
+    "database": "ok",
+    "model": {
+      "status": "ready",
+      "architecture": "ResNet18-3ch",
+      "classes": ["MildDemented", "ModerateDemented", "NonDemented", "VeryMildDemented"]
+    },
+    "clinical_ai_service": "connected",
+    "timestamp": "2026-12-08T09:30:00Z"
+  }
+  ```
+
+---
+
+## 4. Standard JSON Error Schema
+
+On all `/api/*` routes and requests with `Accept: application/json`, errors (`400`, `401`, `403`, `404`, `405`, `413`, `500`) are returned in standard JSON:
 
 ```json
 {
