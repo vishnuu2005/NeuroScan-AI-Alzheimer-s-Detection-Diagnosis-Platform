@@ -79,3 +79,40 @@ def prepare_chart_dataset(all_probs, predicted_stage=None):
         "bg_colors": bg_colors,
         "border_colors": border_colors
     }
+
+
+def get_confidence_band(confidence):
+    """
+    Classifies a percentage confidence score (0-100) into a clinical certainty band.
+    Returns a dict with band key, human-readable label, and CSS badge class.
+    """
+    import math
+
+    try:
+        score = float(confidence)
+    except (TypeError, ValueError):
+        return {"band": "unknown", "label": "Unavailable", "css_class": "badge-neutral"}
+
+    if math.isnan(score) or math.isinf(score):
+        return {"band": "unknown", "label": "Unavailable", "css_class": "badge-neutral"}
+
+    score = max(0.0, min(100.0, score))
+    if score >= 80.0:
+        return {"band": "high", "label": "High Confidence", "css_class": "badge-success"}
+    if score >= 50.0:
+        return {"band": "moderate", "label": "Moderate Confidence", "css_class": "badge-warning"}
+    return {"band": "low", "label": "Low Confidence", "css_class": "badge-danger"}
+
+
+def format_confidence_display(confidence, decimals=1):
+    """Formats a confidence score as a clamped percentage string (e.g. '87.5%')."""
+    import math
+
+    try:
+        score = float(confidence)
+    except (TypeError, ValueError):
+        return "N/A"
+    if math.isnan(score) or math.isinf(score):
+        return "N/A"
+    clamped = max(0.0, min(100.0, score))
+    return f"{clamped:.{int(decimals)}f}%"
