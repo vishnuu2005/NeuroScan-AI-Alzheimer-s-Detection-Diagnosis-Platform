@@ -9,6 +9,7 @@ def auth_client():
     app.config['WTF_CSRF_ENABLED'] = False
     with app.test_client() as client:
         with app.app_context():
+            db.create_all()
             unique_email = f"chat_user_{uuid.uuid4().hex[:8]}@clinic.org"
             user = User(name="Chat Tester", email=unique_email, password="SecurePassword123!")
             db.session.add(user)
@@ -101,3 +102,36 @@ def test_clear_chat_endpoint(auth_client):
     resp = client.post('/clear_chat')
     assert resp.status_code == 200
     assert resp.get_json() == {'status': 'cleared'}
+
+
+def test_chatbot_fallback_on_groq_error_and_empty_choices(auth_client, monkeypatch):
+    import chatbot.app as app_module
+
+    class BrokenCompletions:
+        def create(self, **kwargs):
+            raise RuntimeError("Simulated Groq timeout")
+
+    class BrokenClient:
+        chat = type("ChatObj", (), {"completions": BrokenCompletions()})()
+
+    monkeypatch.setattr(app_module, "client", BrokenClient())
+    monkeypatch.setattr(app_module, "USE_GROQ", True)
+
+    client, _ = auth_client
+    resp = client.post('/chat', json={'message': 'Tell me about treatment options'})
+    assert resp.status_code == 200
+    data = resp.get_json()
+    assert data['status'] == 'success'
+    assert "Therapeutic & Management Overview" in data['response']
+
+    class EmptyChoicesCompletions:
+        def create(self, **kwargs):
+            return type("Resp", (), {"choices": []})()
+
+    class EmptyChoicesClient:
+        chat = type("ChatObj", (), {"completions": EmptyChoicesCompletions()})()
+
+    monkeypatch.setattr(app_module, "client", EmptyChoicesClient())
+    resp_empty = client.post('/chat', json={'message': 'Caregiver home safety'})
+    assert resp_empty.status_code == 200
+    assert "Caregiver Support" in resp_empty.get_json()['response']
