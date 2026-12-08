@@ -133,3 +133,25 @@ def test_timing_attack_mitigation_token():
     assert DUMMY_PASSWORD_HASH is not None
     assert DUMMY_PASSWORD_HASH.startswith('scrypt:') or DUMMY_PASSWORD_HASH.startswith('pbkdf2:')
     assert check_password_hash(DUMMY_PASSWORD_HASH, "incorrect_probe_password") is False
+
+
+def test_session_idle_timeout_expiration(client):
+    """Verify stale idle sessions are cleared on web and API endpoints."""
+    import time
+
+    with client.session_transaction() as sess:
+        sess['user_id'] = 999
+        sess['last_activity'] = int(time.time()) - 7200
+
+    resp_api = client.get('/api/scans')
+    assert resp_api.status_code == 401
+    assert "expired" in resp_api.get_json()['error'].lower()
+
+    with client.session_transaction() as sess:
+        assert 'user_id' not in sess
+        sess['user_id'] = 999
+        sess['last_activity'] = int(time.time()) - 7200
+
+    resp_web = client.get('/dashboard', follow_redirects=False)
+    assert resp_web.status_code == 302
+    assert '/login' in resp_web.headers.get('Location', '')

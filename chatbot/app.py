@@ -72,7 +72,16 @@ app.config['SESSION_COOKIE_NAME'] = 'neuroscan_session'
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = os.getenv('SESSION_COOKIE_SAMESITE', 'Lax')
 app.config['SESSION_COOKIE_SECURE'] = os.getenv('SESSION_COOKIE_SECURE', '0').lower() in ('1', 'true', 'yes')
-app.config['PERMANENT_SESSION_LIFETIME'] = int(os.getenv('PERMANENT_SESSION_LIFETIME', '86400'))
+def _parse_positive_int(env_key, default_val):
+    try:
+        val = int(os.getenv(env_key, str(default_val)))
+        return val if val > 0 else default_val
+    except (TypeError, ValueError):
+        return default_val
+
+
+app.config['PERMANENT_SESSION_LIFETIME'] = _parse_positive_int('PERMANENT_SESSION_LIFETIME', 86400)
+app.config['SESSION_IDLE_TIMEOUT'] = _parse_positive_int('SESSION_IDLE_TIMEOUT', 3600)
 app.config['SESSION_REFRESH_EACH_REQUEST'] = True
 app.config['SEND_FILE_MAX_AGE_DEFAULT'] = int(os.getenv('SEND_FILE_MAX_AGE_DEFAULT', '31536000'))
 app.config['UPLOAD_FOLDER'] = UPLOADS_DIR
@@ -188,10 +197,31 @@ init_db(app)
 # ==============================
 # Auth Helpers
 # ==============================
+@app.before_request
+def enforce_session_idle_timeout():
+    """Expire authenticated sessions that exceed the configured idle timeout."""
+    if 'user_id' not in session:
+        return None
+    idle_limit = app.config.get('SESSION_IDLE_TIMEOUT', 3600)
+    now_ts = int(time.time())
+    last_active = session.get('last_activity')
+    if last_active is not None and (now_ts - int(last_active)) > idle_limit:
+        app.logger.info(f"Expired idle session for user_id={session.get('user_id')}")
+        session.clear()
+        if request.path.startswith('/api/') or request.is_json:
+            return api_error('Session expired due to inactivity. Please log in again.', 401)
+        flash('Your clinical session expired due to inactivity. Please sign in again.', 'error')
+        return redirect(url_for('login'))
+    session['last_activity'] = now_ts
+    return None
+
+
 def login_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
         if 'user_id' not in session:
+            if request.path.startswith('/api/') or request.is_json:
+                return api_error('Authentication required.', 401)
             flash('Please log in to continue.', 'error')
             return redirect(url_for('login'))
         return f(*args, **kwargs)
@@ -398,9 +428,10 @@ def login():
 
         if user and is_valid_password:
             session.clear()
-            session.permanent    = True
-            session['user_id']   = user.id
-            session['user_name'] = user.name
+            session.permanent       = True
+            session['user_id']      = user.id
+            session['user_name']    = user.name
+            session['last_activity'] = int(time.time())
             return redirect(url_for('dashboard'))
         flash('Invalid email or password.', 'error')
     return render_template('login.html')
