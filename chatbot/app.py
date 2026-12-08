@@ -1,6 +1,8 @@
 import time
 import re
 import os
+import io
+import csv
 import json
 import uuid
 
@@ -625,6 +627,36 @@ def api_get_scans():
             'created_at': s.created_at.isoformat() if s.created_at else None
         })
     return jsonify({'scans': results, 'count': len(results)}), 200
+
+
+@app.route('/api/scans/export', methods=['GET'])
+@login_required
+def api_export_scans_csv():
+    """Export the authenticated clinician's scan history as a formula-safe CSV download."""
+    user = current_user()
+    scans = Scan.query.filter_by(user_id=user.id).order_by(Scan.created_at.desc()).all()
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(['scan_id', 'prediction', 'confidence', 'risk_tier', 'model_version', 'created_at'])
+    for s in scans:
+        ver = str(getattr(s, 'model_version', 'ResNet18') or '')
+        if ver and ver[0] in ('=', '+', '-', '@'):
+            ver = "'" + ver
+        writer.writerow([
+            s.id,
+            s.prediction,
+            round(float(s.confidence), 2),
+            get_risk_tier(s.prediction),
+            ver,
+            s.created_at.isoformat() if s.created_at else ''
+        ])
+    from flask import Response
+    return Response(
+        buf.getvalue(),
+        status=200,
+        mimetype='text/csv',
+        headers={'Content-Disposition': 'attachment; filename=neuroscan_scans.csv'}
+    )
 
 
 @app.route('/api/scans/<int:scan_id>', methods=['GET'])
