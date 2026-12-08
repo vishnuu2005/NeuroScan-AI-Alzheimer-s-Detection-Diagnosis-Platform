@@ -8,6 +8,7 @@ def auth_client():
     app.config['WTF_CSRF_ENABLED'] = False
     with app.test_client() as client:
         with app.app_context():
+            db.create_all()
             unique_email = f"ui_user_{uuid.uuid4().hex[:8]}@hospital.org"
             user = User(name="UI Test Clinician", email=unique_email, password="SecurePassword123!")
             db.session.add(user)
@@ -68,6 +69,8 @@ def test_history_page_renders(auth_client):
     assert resp.status_code == 200
     html = resp.data.decode('utf-8')
     assert "Scan History" in html or "History" in html
+    assert 'aria-label="Sign out"' in html
+    assert 'Failed to delete scan record' in html
 
 def test_chat_history_page_renders(auth_client):
     client, _ = auth_client
