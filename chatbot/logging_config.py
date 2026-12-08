@@ -63,11 +63,20 @@ def configure_logging(app=None, log_dir=None):
     return file_handler, audit_logger
 
 
+def sanitize_log_value(value):
+    """Strip newlines, carriage returns, and escape quotes to prevent log injection."""
+    if value is None:
+        return ""
+    return str(value).replace("\r", " ").replace("\n", " ").replace('"', '\\"').strip()
+
+
 def log_clinical_event(event_type, user_id=None, details=None):
     """
     Convenience helper to record HIPAA/audit-conscious diagnostic trail events.
     """
     audit_logger = logging.getLogger('neuroscan.audit')
-    user_str = f'"user_id": {user_id}' if user_id is not None else '"user_id": "anonymous"'
-    details_str = f', "details": "{details}"' if details else ''
-    audit_logger.info(f'"event_type": "{event_type}", {user_str}{details_str}')
+    safe_event = sanitize_log_value(event_type)
+    user_str = f'"user_id": {user_id}' if isinstance(user_id, int) else f'"user_id": "{sanitize_log_value(user_id) or "anonymous"}"'
+    safe_details = sanitize_log_value(details)
+    details_str = f', "details": "{safe_details}"' if safe_details else ''
+    audit_logger.info(f'"event_type": "{safe_event}", {user_str}{details_str}')
