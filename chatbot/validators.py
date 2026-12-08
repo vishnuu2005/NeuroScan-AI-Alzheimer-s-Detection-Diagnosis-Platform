@@ -33,6 +33,33 @@ def allowed_file(filename):
     ext = filename.rsplit('.', 1)[1].lower()
     return ext in ALLOWED_EXTENSIONS
 
+
+def sanitize_upload_filename(filename, max_length=120):
+    """
+    Normalizes an uploaded filename by stripping directory traversal, null bytes,
+    and unsafe characters while preserving a clean extension.
+    """
+    import re
+
+    if not filename or not isinstance(filename, str):
+        return "scan_upload.png"
+
+    cleaned = filename.replace("\x00", "").replace("\\", "/").split("/")[-1].strip()
+    if not cleaned or cleaned in {".", ".."}:
+        return "scan_upload.png"
+
+    if "." in cleaned:
+        stem, ext = cleaned.rsplit(".", 1)
+        ext = re.sub(r"[^a-zA-Z0-9]", "", ext).lower()
+    else:
+        stem, ext = cleaned, ""
+
+    stem = re.sub(r"[^a-zA-Z0-9._-]+", "_", stem).strip("._-") or "scan_upload"
+    if ext:
+        max_stem = max(1, max_length - len(ext) - 1)
+        return f"{stem[:max_stem]}.{ext}"
+    return stem[:max_length]
+
 def verify_magic_bytes(stream_or_path):
     """
     Examines file header magic bytes to verify legitimate image signatures.
