@@ -656,19 +656,24 @@ def download_report():
     stage      = session.get('stage')
     confidence = session.get('confidence')
     all_probs  = session.get('all_probs')
-    if not stage or not confidence or not all_probs:
+    if not stage or confidence is None or not all_probs:
         return 'No prediction found. Please upload a scan first.', 400
 
     unique_suffix = f"{user.id}_{uuid.uuid4().hex[:8]}"
-    stream = generate_report_stream(
-        prediction=stage,
-        confidence=confidence,
-        all_probs=all_probs,
-        model_version=session.get('model_version', 'ResNet18-Adaptive'),
-        reference_id=f"NS-{unique_suffix.upper()}"
-    )
+    safe_stage = secure_filename(str(stage)) or "scan"
+    try:
+        stream = generate_report_stream(
+            prediction=stage,
+            confidence=confidence,
+            all_probs=all_probs,
+            model_version=session.get('model_version', 'ResNet18-Adaptive'),
+            reference_id=f"NS-{unique_suffix.upper()}"
+        )
+    except Exception as exc:
+        app.logger.error(f"PDF export failed for active session: {exc}", exc_info=True)
+        return api_error('Failed to generate clinical PDF report', 500)
     return send_file(stream, as_attachment=True,
-                     download_name=f'neuroscan_report_{stage}.pdf',
+                     download_name=f'neuroscan_report_{safe_stage}.pdf',
                      mimetype='application/pdf')
 
 @app.route('/download_report/<int:scan_id>')
@@ -678,14 +683,23 @@ def download_report_by_id(scan_id):
     scan = Scan.query.get_or_404(scan_id)
     if scan.user_id != user.id:
         return 'Unauthorized', 403
-    all_probs = json.loads(scan.all_probs)
-    stream = generate_report_stream(
-        prediction=scan.prediction,
-        confidence=scan.confidence,
-        all_probs=all_probs,
-        model_version=scan.model_version or "ResNet18-Adaptive",
-        reference_id=f"NS-SCAN-{scan.id:06d}"
-    )
+    try:
+        all_probs = json.loads(scan.all_probs) if scan.all_probs else {}
+        if not isinstance(all_probs, dict) or not all_probs:
+            all_probs = {scan.prediction: scan.confidence}
+    except (ValueError, TypeError):
+        all_probs = {scan.prediction: scan.confidence}
+    try:
+        stream = generate_report_stream(
+            prediction=scan.prediction,
+            confidence=scan.confidence,
+            all_probs=all_probs,
+            model_version=scan.model_version or "ResNet18-Adaptive",
+            reference_id=f"NS-SCAN-{scan.id:06d}"
+        )
+    except Exception as exc:
+        app.logger.error(f"PDF export failed for scan {scan_id}: {exc}", exc_info=True)
+        return api_error('Failed to generate clinical PDF report', 500)
     return send_file(stream, as_attachment=True,
                      download_name=f'neuroscan_report_scan_{scan_id}.pdf',
                      mimetype='application/pdf')

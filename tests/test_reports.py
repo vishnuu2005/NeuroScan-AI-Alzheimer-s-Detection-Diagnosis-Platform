@@ -11,6 +11,7 @@ def auth_client():
     app.config['WTF_CSRF_ENABLED'] = False
     with app.test_client() as client:
         with app.app_context():
+            db.create_all()
             unique_email = f"report_user_{uuid.uuid4().hex[:8]}@hospital.org"
             user = User(name="Report Tester", email=unique_email, password="SecurePassword123!")
             db.session.add(user)
@@ -156,3 +157,40 @@ def test_download_report_by_id_authorization(auth_client):
         if u2:
             db.session.delete(u2)
         db.session.commit()
+
+
+def test_download_report_by_id_handles_corrupted_probs_json(auth_client):
+    client, user_id = auth_client
+    with app.app_context():
+        scan = Scan(
+            user_id=user_id,
+            prediction="NonDemented",
+            confidence=88.5,
+            all_probs="{corrupted-json"
+        )
+        db.session.add(scan)
+        db.session.commit()
+        scan_id = scan.id
+
+    resp = client.get(f'/download_report/{scan_id}')
+    assert resp.status_code == 200
+    assert resp.data.startswith(b'%PDF-')
+
+    with app.app_context():
+        Scan.query.filter_by(id=scan_id).delete()
+        db.session.commit()
+
+
+def test_download_report_handles_stream_failure(auth_client, monkeypatch):
+    import chatbot.app as app_module
+
+    def broken_stream(**kwargs):
+        raise RuntimeError("PDF engine failure")
+
+    monkeypatch.setattr(app_module, "generate_report_stream", broken_stream)
+    client, _ = auth_client
+    resp = client.get('/download_report')
+    assert resp.status_code == 500
+    data = resp.get_json()
+    assert data['status'] == 500
+    assert "Failed to generate" in data['error']
