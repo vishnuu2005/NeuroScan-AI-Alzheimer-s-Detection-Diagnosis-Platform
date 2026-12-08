@@ -140,12 +140,12 @@
     </style>
 </head>
 <body>
-    <div class="bg-glow"></div>
-    <div class="error-card">
+    <div class="bg-glow" aria-hidden="true"></div>
+    <main class="error-card" role="alert" aria-live="assertive">
         {% block content %}{% endblock %}
         <div class="footer-note">
-            <i class="fa-solid fa-shield-halved"></i> NeuroScan AI Clinical Safety Engine &bull; Automated Diagnostic Protection
+            <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> NeuroScan AI Clinical Safety Engine &bull; Automated Diagnostic Protection
         </div>
-    </div>
+    </main>
 </body>
 </html>
