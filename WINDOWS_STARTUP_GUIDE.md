@@ -153,6 +153,9 @@ NeuroScan AI features comprehensive test harnesses covering security, AI inferen
 .\.venv\Scripts\pytest.exe tests/test_security.py
 .\.venv\Scripts\pytest.exe tests/test_inference.py
 .\.venv\Scripts\pytest.exe tests/test_perf.py
+
+# Run live HTTP smoke test against a running local server
+.\.venv\Scripts\python.exe tools\smoke_test.py --base-url http://127.0.0.1:5000
 ```
 
 ---
