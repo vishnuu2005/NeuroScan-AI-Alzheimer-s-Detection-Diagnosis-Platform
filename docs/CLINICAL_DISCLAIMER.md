@@ -35,3 +35,11 @@
 
 - **Training Distribution:** The ResNet-18 model was trained on curated research datasets (such as OASIS / ADNI). Real-world hospital scanners with varied field strengths (1.5T vs. 3.0T), non-standard slice thicknesses, motion artifacts, or severe metal implants may yield degraded or inconclusive predictions.
 - **Low-Confidence Safeguards:** Whenever model confidence falls below the validated threshold (`PREDICTION_THRESHOLD`, default `0.30`), the platform deliberately suppresses categorical diagnoses and assigns an `Uncertain / Inconclusive` classification with explicit guidance to seek clinical consultation.
+
+---
+
+## 5. 2D Slice Scope & Confidence Calibration Limitations
+
+- **Single-Slice 2D Input:** Inference operates on an individual 2D MRI slice resized to `224×224` rather than a full 3D volumetric T1-weighted NIfTI/DICOM stack, so anatomical context outside the selected slice is not evaluated.
+- **Softmax Confidence ≠ Clinical Probability:** Softmax output percentages represent relative model logit scores across the four target classes (`NonDemented`, `VeryMildDemented`, `MildDemented`, `ModerateDemented`) and are not calibrated clinical disease probabilities.
+- **GDS Educational Mapping:** References to the Global Deterioration Scale (GDS Stages 1–6) are provided strictly for clinician and patient educational framing alongside formal neurological workup.
