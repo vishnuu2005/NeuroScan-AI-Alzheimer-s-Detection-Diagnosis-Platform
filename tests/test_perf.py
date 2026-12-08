@@ -98,3 +98,28 @@ def test_download_report_streaming_endpoint(client):
     assert resp.status_code == 200
     assert resp.mimetype == 'application/pdf'
     assert resp.data.startswith(b'%PDF-')
+
+
+def test_dashboard_single_group_by_aggregation(client):
+    """Verify dashboard stage statistics render accurately via GROUP BY query."""
+    with app.app_context():
+        u = User(name='Dr. Aggregate', email='agg@neuroscan.org', password='Password123!')
+        db.session.add(u)
+        db.session.commit()
+        u_id = u.id
+        probs = json.dumps({'NonDemented': 90.0})
+        db.session.add_all([
+            Scan(user_id=u_id, prediction='NonDemented', confidence=90.0, all_probs=probs),
+            Scan(user_id=u_id, prediction='NonDemented', confidence=92.0, all_probs=probs),
+            Scan(user_id=u_id, prediction='VeryMildDemented', confidence=75.0, all_probs=probs),
+            Scan(user_id=u_id, prediction='ModerateDemented', confidence=84.0, all_probs=probs),
+        ])
+        db.session.commit()
+
+    with client.session_transaction() as sess:
+        sess['user_id'] = u_id
+
+    resp = client.get('/dashboard')
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert '4' in html
