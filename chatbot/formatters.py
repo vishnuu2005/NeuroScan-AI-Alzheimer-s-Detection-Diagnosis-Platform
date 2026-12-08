@@ -2,6 +2,8 @@
 Visualization and Formatting Helpers for NeuroScan AI.
 Provides clinical label formatting, risk tier assignment, and sanitized Chart.js datasets.
 """
+import csv
+import io
 
 CLINICAL_LABELS = {
     "NonDemented": "Non-Demented",
@@ -79,3 +81,35 @@ def prepare_chart_dataset(all_probs, predicted_stage=None):
         "bg_colors": bg_colors,
         "border_colors": border_colors
     }
+
+
+def _safe_csv_cell(value):
+    """Neutralizes spreadsheet formula injection prefixes (=, +, -, @) in CSV cells."""
+    text = str(value if value is not None else "")
+    if text and text[0] in ("=", "+", "-", "@"):
+        return "'" + text
+    return text
+
+
+def scans_to_csv(scans):
+    """Serializes scan records into a UTF-8 CSV string with formula-injection protection."""
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["scan_id", "prediction", "display_label", "risk_tier", "confidence", "model_version", "created_at"])
+    for scan in scans or []:
+        sid = scan.get("id") if isinstance(scan, dict) else getattr(scan, "id", "")
+        pred = scan.get("prediction") if isinstance(scan, dict) else getattr(scan, "prediction", "")
+        conf = scan.get("confidence") if isinstance(scan, dict) else getattr(scan, "confidence", 0.0)
+        ver = scan.get("model_version") if isinstance(scan, dict) else getattr(scan, "model_version", "ResNet18-Adaptive")
+        ts = scan.get("created_at") if isinstance(scan, dict) else getattr(scan, "created_at", None)
+        ts_str = ts.isoformat() if hasattr(ts, "isoformat") else (ts or "")
+        writer.writerow([
+            _safe_csv_cell(sid),
+            _safe_csv_cell(pred),
+            _safe_csv_cell(format_stage_label(pred)),
+            _safe_csv_cell(get_risk_tier(pred)),
+            _safe_csv_cell(conf),
+            _safe_csv_cell(ver),
+            _safe_csv_cell(ts_str),
+        ])
+    return buf.getvalue()
