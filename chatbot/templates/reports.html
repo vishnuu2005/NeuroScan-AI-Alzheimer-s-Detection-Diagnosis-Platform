@@ -40,12 +40,14 @@
     .report-card.very-mild::before{background:linear-gradient(90deg,#f59e0b,#fbbf24);}
     .report-card.mild::before{background:linear-gradient(90deg,#f97316,#fb923c);}
     .report-card.moderate::before{background:linear-gradient(90deg,#ef4444,#f87171);}
+    .report-card.unknown::before{background:linear-gradient(90deg,#64748b,#94a3b8);}
     .report-card:hover{border-color:rgba(14,165,233,.3);transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.3);}
     .report-icon{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;margin-bottom:1rem;}
     .report-icon.none{background:rgba(16,185,129,.1);color:#34d399;}
     .report-icon.very-mild{background:rgba(245,158,11,.1);color:#fbbf24;}
     .report-icon.mild{background:rgba(249,115,22,.1);color:#fb923c;}
     .report-icon.moderate{background:rgba(239,68,68,.1);color:#f87171;}
+    .report-icon.unknown{background:rgba(100,116,139,.15);color:#94a3b8;}
     .report-title{font-family:'Syne',sans-serif;font-size:.95rem;font-weight:600;margin-bottom:.3rem;}
     .report-date{font-family:'DM Mono',monospace;font-size:.72rem;color:var(--muted);margin-bottom:.8rem;}
     .report-conf{font-size:.8rem;color:var(--muted);margin-bottom:1rem;}
@@ -83,7 +85,7 @@
           <div class="user-name">{{ current_user.name }}</div>
           <div class="user-role">Medical Professional</div>
         </div>
-        <a href="/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i></a>
+        <a href="/logout" class="logout-btn" aria-label="Sign out"><i class="fas fa-sign-out-alt" aria-hidden="true"></i></a>
       </div>
     </div>
   </aside>
@@ -108,7 +110,7 @@
         {% elif scan.prediction == 'ModerateDemented' %}
           {% set cls = 'moderate' %}{% set label = '🔴 Moderate Demented' %}
         {% else %}
-          {% set cls = 'none' %}{% set label = '⚪ Unknown' %}
+          {% set cls = 'unknown' %}{% set label = '⚪ Inconclusive / Unknown' %}
         {% endif %}
       <div class="report-card {{ cls }}">
         <div class="report-icon {{ cls }}"><i class="fas fa-file-medical"></i></div>
@@ -120,8 +122,8 @@
             <div class="conf-fill-sm" style="width:{{ scan.confidence }}%;background:{% if scan.confidence > 75 %}#10b981{% elif scan.confidence > 60 %}#f59e0b{% else %}#ef4444{% endif %}"></div>
           </div>
         </div>
-        <a href="/download_report/{{ scan.id }}" class="download-btn">
-          <i class="fas fa-file-pdf"></i> Download PDF Report
+        <a href="/download_report/{{ scan.id }}" class="download-btn" aria-label="Download PDF report for scan #{{ scan.id }}">
+          <i class="fas fa-file-pdf" aria-hidden="true"></i> Download PDF Report
         </a>
       </div>
       {% endfor %}
