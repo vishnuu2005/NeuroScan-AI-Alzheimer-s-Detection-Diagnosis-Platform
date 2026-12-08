@@ -694,7 +694,7 @@
         <button class="clear-btn" onclick="clearChat()" title="Clear chat" aria-label="Clear chat messages">
           <i class="fas fa-trash-alt" aria-hidden="true"></i>
         </button>
-        <button class="send-btn" onclick="sendMessage()" aria-label="Send clinical inquiry">
+        <button class="send-btn" id="btn-send-chat" onclick="sendMessage()" aria-label="Send clinical inquiry">
           <i class="fas fa-paper-plane" aria-hidden="true"></i>
         </button>
       </div>
@@ -705,14 +705,30 @@
   <script>
     function sendMessage() {
       const input = document.getElementById('chat-input');
+      const sendBtn = document.getElementById('btn-send-chat');
       const msg = input.value.trim();
-      if (!msg) return;
+      if (!msg || (sendBtn && sendBtn.disabled)) return;
       appendMsg('You', msg, true);
       input.value = '';
+      input.disabled = true;
+      if (sendBtn) {
+        sendBtn.disabled = true;
+        sendBtn.setAttribute('aria-busy', 'true');
+        sendBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i>';
+      }
       showTyping();
       fetch('/chat', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({message: msg}) })
         .then(r => r.json())
-        .then(data => { removeTyping(); appendMsg('Bot', data.response, false); });
+        .then(data => { removeTyping(); appendMsg('Bot', data.response, false); })
+        .finally(() => {
+          input.disabled = false;
+          if (sendBtn) {
+            sendBtn.disabled = false;
+            sendBtn.removeAttribute('aria-busy');
+            sendBtn.innerHTML = '<i class="fas fa-paper-plane" aria-hidden="true"></i>';
+          }
+          input.focus();
+        });
     }
 
     function askSuggestion(btn) {
