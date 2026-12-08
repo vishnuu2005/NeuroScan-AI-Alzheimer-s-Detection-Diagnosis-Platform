@@ -29,3 +29,10 @@ def get_resnet2d(num_classes=4, in_channels=3, dropout_prob=0.6, freeze_layers=T
                 param.requires_grad = False
 
     return model
+
+
+def count_trainable_parameters(model):
+    """Returns (trainable_params, total_params) integer counts for a PyTorch model."""
+    total = sum(p.numel() for p in model.parameters())
+    trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    return trainable, total
