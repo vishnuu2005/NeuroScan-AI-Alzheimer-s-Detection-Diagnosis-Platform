@@ -44,3 +44,12 @@ We follow the [Conventional Commits](https://www.conventionalcommits.org/) speci
    - Technical implementation details
    - Testing methodology and output
    - Screenshots for any user-interface modifications
+
+---
+
+## 4. Pre-Submission Checklist
+
+- [ ] No hardcoded drive paths (`D:/`, `C:/`) or real API keys in committed files
+- [ ] New or modified routes include ownership/auth checks and unit tests
+- [ ] `python -m compileall -q chatbot models utils tools` passes cleanly
+- [ ] Relevant `pytest` test suites pass locally before opening the PR
