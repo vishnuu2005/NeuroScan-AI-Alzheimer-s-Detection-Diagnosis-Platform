@@ -103,14 +103,14 @@
           <div class="user-name">{{ current_user.name }}</div>
           <div class="user-role">Medical Professional</div>
         </div>
-        <a href="/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i></a>
+        <a href="/logout" class="logout-btn" aria-label="Sign out"><i class="fas fa-sign-out-alt" aria-hidden="true"></i></a>
       </div>
     </div>
   </aside>
 
-  <main class="main">
+  <main class="main" role="main" aria-label="Chat Session Transcript">
     <div class="page-header">
-      <a href="/dashboard" class="back-btn"><i class="fas fa-arrow-left"></i> Back</a>
+      <a href="/dashboard" class="back-btn" aria-label="Back to dashboard"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back</a>
       <div>
         <div class="page-title">Chat Session</div>
         <div class="page-sub">{{ chat_session.created_at.strftime('%d %B %Y, %I:%M %p') }} · {{ messages|length }} messages</div>
@@ -129,7 +129,7 @@
       {% endif %}
     {% endif %}
 
-    <div class="messages">
+    <div class="messages" role="log" aria-label="Clinical conversation messages">
       {% for msg in messages %}
       <div class="msg {{ 'user' if msg.role == 'user' else '' }}">
         <div class="msg-avatar {{ 'user-avatar-m' if msg.role == 'user' else 'bot-avatar' }}">

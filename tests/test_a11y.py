@@ -68,3 +68,11 @@ def test_dashboard_responsive_table_container(auth_client):
     html = resp.data.decode('utf-8')
     # Table must either be empty-state or wrapped in responsive overflow
     assert 'table-responsive' in html or 'empty-state' in html
+
+
+def test_chat_history_detail_aria_landmarks():
+    tpl_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "chatbot", "templates", "chat_history.html")
+    content = open(tpl_path, "r", encoding="utf-8").read()
+    assert 'role="log"' in content
+    assert 'aria-label="Back to dashboard"' in content
+    assert 'aria-label="Sign out"' in content
