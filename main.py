@@ -1,9 +1,9 @@
 import os
 
 # =======================
-# Force all caches to D: BEFORE importing torch
+# Resolve local workspace paths cleanly BEFORE importing torch
 # =======================
-BASE_DIR = r"D:/AlzeigmersChatBot/AlzeigmersChatBot"
+BASE_DIR = os.getenv("NEUROSCAN_BASE_DIR", os.path.dirname(os.path.abspath(__file__)))
 TORCH_CACHE_DIR = os.path.join(BASE_DIR, "torch_cache")
 MODEL_DIR = os.path.join(BASE_DIR, "models")
 PLOT_DIR = os.path.join(BASE_DIR, "plots")
@@ -13,8 +13,8 @@ os.makedirs(PLOT_DIR, exist_ok=True)
 os.makedirs(TORCH_CACHE_DIR, exist_ok=True)
 
 # Environment variables must be set BEFORE importing torch
-os.environ['TORCH_HOME'] = TORCH_CACHE_DIR
-os.environ['MATPLOTLIBRC'] = os.path.join(BASE_DIR, "matplotlib_cache")
+os.environ.setdefault('TORCH_HOME', TORCH_CACHE_DIR)
+os.environ.setdefault('MPLCONFIGDIR', os.path.join(BASE_DIR, ".matplotlib_cache"))
 
 # =======================
 # Imports
