@@ -1,3 +1,4 @@
+import uuid
 import pytest
 from chatbot.app import app, db, User
 
@@ -34,7 +35,7 @@ def test_register_short_password(client):
     assert b"at least 8 characters" in res.data
 
 def test_register_and_login_success(client):
-    email = "neurologist_test@hospital.org"
+    email = f"neurologist_{uuid.uuid4().hex[:8]}@hospital.org"
     password = "StrongPassword2026!"
     
     # Register
@@ -53,6 +54,10 @@ def test_register_and_login_success(client):
     assert res.status_code == 200
     assert res.request.path == "/dashboard"
 
+    with app.app_context():
+        User.query.filter_by(email=email).delete()
+        db.session.commit()
+
 def test_protected_routes_redirect_unauthenticated(client):
     # Unauthenticated GET / should redirect to login
     res = client.get('/', follow_redirects=False)
@@ -63,3 +68,25 @@ def test_protected_routes_redirect_unauthenticated(client):
     res = client.get('/dashboard', follow_redirects=False)
     assert res.status_code == 302
     assert "/login" in res.headers["Location"]
+
+
+def test_register_enforces_name_length_and_password_complexity(client):
+    long_name_email = f"long_{uuid.uuid4().hex[:8]}@hospital.org"
+    res_long = client.post('/register', data={
+        'name': 'A' * 105,
+        'email': long_name_email,
+        'password': 'ValidPassword1!'
+    }, follow_redirects=True)
+    assert res_long.status_code == 200
+    assert b"must not exceed 100 characters" in res_long.data
+
+    alpha_only_email = f"alpha_{uuid.uuid4().hex[:8]}@hospital.org"
+    res_weak = client.post('/register', data={
+        'name': 'Dr. Weak Password',
+        'email': alpha_only_email,
+        'password': 'onlyalphabeticchars'
+    }, follow_redirects=True)
+    assert res_weak.status_code == 200
+    assert b"include both letters and numbers" in res_weak.data
+    with app.app_context():
+        assert User.query.filter_by(email=alpha_only_email).first() is None

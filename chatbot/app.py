@@ -408,16 +408,15 @@ def register():
     email    = request.form.get('email', '').strip().lower()
     password = request.form.get('password', '')
     
-    if not name:
-        flash('Full name is required.', 'error')
+    if not name or len(name) > 100:
+        flash('Full name is required and must not exceed 100 characters.', 'error')
         return redirect(url_for('login'))
 
     if len(password) > 128:
         flash('Password cannot exceed 128 characters.', 'error')
         return redirect(url_for('login'))
-        return redirect(url_for('login'))
         
-    if not email or not EMAIL_REGEX.match(email):
+    if not email or len(email) > 120 or not EMAIL_REGEX.match(email):
         flash('Please enter a valid clinical email address.', 'error')
         return redirect(url_for('login'))
         
@@ -425,8 +424,8 @@ def register():
         flash('Email already registered. Please sign in.', 'error')
         return redirect(url_for('login'))
         
-    if len(password) < 8:
-        flash('Password must be at least 8 characters for security compliance.', 'error')
+    if len(password) < 8 or not (any(c.isalpha() for c in password) and any(c.isdigit() for c in password)):
+        flash('Password must be at least 8 characters and include both letters and numbers.', 'error')
         return redirect(url_for('login'))
         
     user = User(name=name, email=email, password=generate_password_hash(password))
