@@ -141,3 +141,22 @@ def predict(model, image_tensor, classes, threshold=None):
         predicted_class = "Uncertain"
 
     return predicted_class, round(confidence, 2), all_probs, warning, elapsed_ms
+
+
+def get_inference_device_info():
+    """Returns active PyTorch compute backend and configured inference parameters."""
+    try:
+        image_size = int(os.getenv('IMAGE_SIZE', '224'))
+    except (TypeError, ValueError):
+        image_size = 224
+    try:
+        threshold = float(os.getenv('PREDICTION_THRESHOLD', '0.30'))
+    except (TypeError, ValueError):
+        threshold = 0.30
+    return {
+        "device": "cuda" if torch.cuda.is_available() else "cpu",
+        "cuda_available": torch.cuda.is_available(),
+        "torch_version": torch.__version__,
+        "image_size": image_size,
+        "prediction_threshold": threshold,
+    }
