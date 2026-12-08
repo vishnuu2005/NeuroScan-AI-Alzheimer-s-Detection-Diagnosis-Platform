@@ -78,7 +78,7 @@
           <div class="user-name">{{ current_user.name }}</div>
           <div class="user-role">Medical Professional</div>
         </div>
-        <a href="/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i></a>
+        <a href="/logout" class="logout-btn" aria-label="Sign out"><i class="fas fa-sign-out-alt" aria-hidden="true"></i></a>
       </div>
     </div>
   </aside>
@@ -90,6 +90,8 @@
         <div class="page-sub">All your conversations with the Alzheimer's assistant</div>
       </div>
     </div>
+
+    <div id="chat-list-error" role="alert" style="display:none;margin-bottom:1rem;padding:.75rem 1rem;border-radius:8px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#fca5a5;font-size:.85rem;"></div>
 
     {% if chat_sessions %}
     <div class="chats-list">
@@ -121,11 +123,11 @@
           </div>
         </div>
         <div class="chat-actions">
-          <a href="/chat_history/{{ chat.id }}" class="action-btn">
-            <i class="fas fa-eye"></i> View
+          <a href="/chat_history/{{ chat.id }}" class="action-btn" aria-label="View conversation #{{ chat.id }}">
+            <i class="fas fa-eye" aria-hidden="true"></i> View
           </a>
-          <button class="action-btn danger" onclick="deleteChat({{ chat.id }})">
-            <i class="fas fa-trash-alt"></i>
+          <button class="action-btn danger" onclick="deleteChat({{ chat.id }})" aria-label="Delete conversation #{{ chat.id }}">
+            <i class="fas fa-trash-alt" aria-hidden="true"></i>
           </button>
         </div>
       </div>
@@ -140,10 +142,21 @@
   </main>
 
   <script>
+    function showChatListError(message) {
+      const el = document.getElementById('chat-list-error');
+      if (el) {
+        el.textContent = message;
+        el.style.display = 'block';
+      }
+    }
+
     function deleteChat(id) {
       if (!confirm('Delete this conversation permanently?')) return;
       fetch(`/delete_chat/${id}`, { method: 'POST' })
-        .then(r => r.json())
+        .then(r => {
+          if (!r.ok) throw new Error('Unable to delete conversation.');
+          return r.json();
+        })
         .then(data => {
           if (data.status === 'deleted') {
             const card = document.getElementById(`chat-card-${id}`);
@@ -151,7 +164,8 @@
             card.style.transition = 'opacity 0.3s';
             setTimeout(() => card.remove(), 300);
           }
-        });
+        })
+        .catch(err => showChatListError(err.message || 'Failed to delete conversation.'));
     }
   </script>
 </body>

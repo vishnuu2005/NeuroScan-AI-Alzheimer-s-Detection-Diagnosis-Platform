@@ -8,6 +8,7 @@ def auth_client():
     app.config['WTF_CSRF_ENABLED'] = False
     with app.test_client() as client:
         with app.app_context():
+            db.create_all()
             unique_email = f"ui_user_{uuid.uuid4().hex[:8]}@hospital.org"
             user = User(name="UI Test Clinician", email=unique_email, password="SecurePassword123!")
             db.session.add(user)
@@ -75,3 +76,5 @@ def test_chat_history_page_renders(auth_client):
     assert resp.status_code == 200
     html = resp.data.decode('utf-8')
     assert "Chat" in html
+    assert 'id="chat-list-error"' in html
+    assert 'aria-label="Sign out"' in html
