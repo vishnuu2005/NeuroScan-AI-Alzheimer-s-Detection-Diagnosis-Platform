@@ -69,22 +69,38 @@ def verify_magic_bytes(stream_or_path):
 
     return False, "Invalid image file header signature"
 
-def validate_mri_image(file_storage_or_path, min_dim=64, max_dim=4096):
+def validate_mri_image(file_storage_or_path, min_dim=64, max_dim=4096, max_bytes=16 * 1024 * 1024):
     """
     Comprehensive validation for uploaded MRI scan:
     - Checks file extension against whitelist
+    - Enforces non-empty file size and maximum byte payload limits
     - Validates binary magic bytes
     - Verifies structural integrity via Pillow
     - Enforces realistic medical image dimension boundaries
     """
+    if file_storage_or_path is None:
+        return False, "No MRI image file provided."
+
     if isinstance(file_storage_or_path, str):
+        if not os.path.isfile(file_storage_or_path):
+            return False, "MRI image file not found on disk."
         filename = os.path.basename(file_storage_or_path)
         path = file_storage_or_path
         stream = None
+        file_size = os.path.getsize(path)
     else:
-        filename = file_storage_or_path.filename
+        filename = getattr(file_storage_or_path, 'filename', None)
         path = None
-        stream = file_storage_or_path.stream
+        stream = getattr(file_storage_or_path, 'stream', file_storage_or_path)
+        pos = stream.tell()
+        stream.seek(0, os.SEEK_END)
+        file_size = stream.tell()
+        stream.seek(pos)
+
+    if file_size == 0:
+        return False, "Uploaded MRI file is empty (0 bytes)."
+    if file_size > max_bytes:
+        return False, f"File exceeds maximum allowed size of {max_bytes // (1024 * 1024)} MB."
 
     if not allowed_file(filename):
         return False, f"File format not supported. Allowed formats: {', '.join(sorted(ALLOWED_EXTENSIONS)).upper()}"
@@ -101,6 +117,7 @@ def validate_mri_image(file_storage_or_path, min_dim=64, max_dim=4096):
             with Image.open(path) as img:
                 width, height = img.size
                 format_name = img.format
+                mode_name = img.mode
         else:
             stream.seek(0)
             with Image.open(stream) as img:
@@ -109,6 +126,7 @@ def validate_mri_image(file_storage_or_path, min_dim=64, max_dim=4096):
             with Image.open(stream) as img:
                 width, height = img.size
                 format_name = img.format
+                mode_name = img.mode
             stream.seek(0)
 
         if width < min_dim or height < min_dim:
@@ -119,6 +137,8 @@ def validate_mri_image(file_storage_or_path, min_dim=64, max_dim=4096):
 
         return True, {
             "format": format_name,
+            "mode": mode_name,
+            "size_bytes": file_size,
             "dimensions": (width, height),
             "width": width,
             "height": height

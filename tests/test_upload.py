@@ -12,6 +12,7 @@ def auth_client():
     app.config['WTF_CSRF_ENABLED'] = False
     with app.test_client() as client:
         with app.app_context():
+            db.create_all()
             unique_email = f"tester_{uuid.uuid4().hex[:8]}@hospital.org"
             user = User(name="Upload Tester", email=unique_email, password="SecurePass123!")
             db.session.add(user)
@@ -120,3 +121,27 @@ def test_authenticated_upload_invalid_extension(auth_client):
     resp = client.post('/', data=data, content_type='multipart/form-data', follow_redirects=True)
     assert resp.status_code == 200
     assert b"Unsupported file format" in resp.data
+
+
+def test_validate_mri_image_edge_cases(tmp_path):
+    valid_none, msg_none = validate_mri_image(None)
+    assert valid_none is False
+    assert "No MRI image" in msg_none
+
+    valid_missing, msg_missing = validate_mri_image(str(tmp_path / "does_not_exist.png"))
+    assert valid_missing is False
+    assert "not found" in msg_missing
+
+    empty_buf = io.BytesIO(b"")
+    empty_buf.filename = "empty.png"
+    empty_buf.stream = empty_buf
+    valid_empty, msg_empty = validate_mri_image(empty_buf)
+    assert valid_empty is False
+    assert "empty" in msg_empty
+
+    normal_buf = create_synthetic_image(width=128, height=128, fmt="PNG")
+    normal_buf.filename = "small_limit.png"
+    normal_buf.stream = normal_buf
+    valid_over, msg_over = validate_mri_image(normal_buf, max_bytes=16)
+    assert valid_over is False
+    assert "exceeds maximum allowed size" in msg_over
