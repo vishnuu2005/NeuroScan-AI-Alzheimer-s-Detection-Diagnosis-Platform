@@ -8,6 +8,7 @@ def auth_client():
     app.config['WTF_CSRF_ENABLED'] = False
     with app.test_client() as client:
         with app.app_context():
+            db.create_all()
             unique_email = f"ui_user_{uuid.uuid4().hex[:8]}@hospital.org"
             user = User(name="UI Test Clinician", email=unique_email, password="SecurePassword123!")
             db.session.add(user)
@@ -45,6 +46,8 @@ def test_dashboard_renders(auth_client):
     assert "Total Diagnostic Scans" in html
     assert "Non-Demented" in html
     assert "UI Test Clinician" in html
+    assert 'aria-label="Clinician Diagnostic Dashboard"' in html
+    assert 'aria-label="Sign out"' in html
 
 def test_index_analysis_renders(auth_client):
     client, _ = auth_client

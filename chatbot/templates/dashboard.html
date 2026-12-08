@@ -313,19 +313,19 @@
           <div class="user-name">{{ current_user.name if current_user else 'User' }}</div>
           <div class="user-role">Medical Professional</div>
         </div>
-        <a href="/logout" class="logout-btn" title="Logout"><i class="fas fa-sign-out-alt"></i></a>
+        <a href="/logout" class="logout-btn" title="Logout" aria-label="Sign out"><i class="fas fa-sign-out-alt" aria-hidden="true"></i></a>
       </div>
     </div>
   </aside>
 
   <!-- Main -->
-  <main class="main">
+  <main class="main" role="main" aria-label="Clinician Diagnostic Dashboard">
     <div class="page-header">
       <div>
         <div class="page-title">Dashboard</div>
         <div class="page-subtitle">Welcome back, {{ current_user.name if current_user else 'Doctor' }}</div>
       </div>
-      <a href="/" class="btn-new"><i class="fas fa-plus"></i> New Scan</a>
+      <a href="/" class="btn-new" aria-label="Upload a new MRI scan"><i class="fas fa-plus" aria-hidden="true"></i> New Scan</a>
     </div>
 
     <!-- Stats -->
