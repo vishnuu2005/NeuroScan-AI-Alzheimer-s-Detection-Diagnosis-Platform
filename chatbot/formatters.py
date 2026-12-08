@@ -79,3 +79,41 @@ def prepare_chart_dataset(all_probs, predicted_stage=None):
         "bg_colors": bg_colors,
         "border_colors": border_colors
     }
+
+
+def format_scan_summary(scan_id, prediction, confidence, created_at=None, processing_ms=0.0):
+    """Formats a scan record into a consistent summary dictionary for API/UI consumers."""
+    try:
+        conf_val = round(max(0.0, min(100.0, float(confidence))), 2)
+    except (TypeError, ValueError):
+        conf_val = 0.0
+    return {
+        "id": scan_id,
+        "prediction": prediction,
+        "display_label": format_stage_label(prediction),
+        "risk_tier": get_risk_tier(prediction),
+        "confidence": conf_val,
+        "processing_ms": round(float(processing_ms or 0.0), 2),
+        "created_at": created_at.isoformat() if hasattr(created_at, "isoformat") else created_at,
+    }
+
+
+def summarize_cohort(scans):
+    """Computes total count, average confidence, and stage distribution for a list of scan dicts/objects."""
+    if not scans:
+        return {"total": 0, "avg_confidence": 0.0, "by_stage": {}}
+    by_stage = {}
+    conf_sum = 0.0
+    for item in scans:
+        pred = item.get("prediction") if isinstance(item, dict) else getattr(item, "prediction", "Uncertain")
+        conf = item.get("confidence") if isinstance(item, dict) else getattr(item, "confidence", 0.0)
+        by_stage[pred] = by_stage.get(pred, 0) + 1
+        try:
+            conf_sum += float(conf or 0.0)
+        except (TypeError, ValueError):
+            pass
+    return {
+        "total": len(scans),
+        "avg_confidence": round(conf_sum / len(scans), 2),
+        "by_stage": by_stage,
+    }
