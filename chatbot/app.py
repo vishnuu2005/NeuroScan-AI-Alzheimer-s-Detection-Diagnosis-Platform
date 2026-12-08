@@ -123,9 +123,7 @@ def init_db(application=app):
         except Exception as e:
             print("Auto-migration notice:", e)
 
-# Ensure database tables exist automatically on application import
-init_db(app)
-
+# Ensure database tables are initialized after ORM models are declared below
 @app.cli.command('init-db')
 def init_db_command():
     """CLI command to create database tables."""
@@ -182,6 +180,10 @@ class ChatMessage(db.Model):
     role            = db.Column(db.String(20), nullable=False)
     content         = db.Column(db.Text, nullable=False)
     created_at      = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+# Initialize database tables and composite indexes after ORM models are registered
+init_db(app)
 
 # ==============================
 # Auth Helpers
@@ -446,14 +448,20 @@ def logout():
 @app.route('/dashboard')
 @login_required
 def dashboard():
-    user          = current_user()
-    total_scans    = Scan.query.filter_by(user_id=user.id).count()
-    non_demented   = Scan.query.filter_by(user_id=user.id, prediction='NonDemented').count()
-    mild_count     = Scan.query.filter(Scan.user_id == user.id, Scan.prediction.in_(['MildDemented', 'VeryMildDemented'])).count()
-    moderate_count = Scan.query.filter_by(user_id=user.id, prediction='ModerateDemented').count()
-    scans         = Scan.query.filter_by(user_id=user.id).order_by(Scan.created_at.desc()).limit(15).all()
-    chat_sessions = ChatSession.query.filter_by(user_id=user.id)\
-                                     .order_by(ChatSession.created_at.desc()).limit(10).all()
+    user = current_user()
+    stage_counts = dict(
+        db.session.query(Scan.prediction, db.func.count(Scan.id))
+        .filter_by(user_id=user.id)
+        .group_by(Scan.prediction)
+        .all()
+    )
+    total_scans    = sum(stage_counts.values())
+    non_demented   = stage_counts.get('NonDemented', 0)
+    mild_count     = stage_counts.get('MildDemented', 0) + stage_counts.get('VeryMildDemented', 0)
+    moderate_count = stage_counts.get('ModerateDemented', 0)
+    scans          = Scan.query.filter_by(user_id=user.id).order_by(Scan.created_at.desc()).limit(15).all()
+    chat_sessions  = ChatSession.query.filter_by(user_id=user.id)\
+                                      .order_by(ChatSession.created_at.desc()).limit(10).all()
     return render_template('dashboard.html',
         current_user=user, scans=scans, chat_sessions=chat_sessions,
         total_scans=total_scans, non_demented=non_demented,
