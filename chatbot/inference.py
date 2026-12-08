@@ -1,7 +1,7 @@
 import os
 import time
 import torch
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 import torchvision.transforms as transforms
 
 try:
@@ -79,31 +79,44 @@ def transform_image(image_path, in_channels=None, image_size=None):
     """
     Transforms MRI image file into normalized PyTorch tensor.
     Adapts automatically to 1-channel or 3-channel input representations.
-    Ensures safe file closure via Pillow context manager.
+    Ensures safe file closure via Pillow context manager and validates dimensions.
     """
     if image_size is None:
         image_size = int(os.getenv('IMAGE_SIZE', '224'))
+    if image_size <= 0:
+        raise ValueError(f"image_size must be a positive integer, got {image_size}")
 
     if in_channels is None:
         in_channels = int(os.getenv('IN_CHANNELS', '3'))
+    if in_channels not in (1, 3):
+        raise ValueError(f"Unsupported in_channels={in_channels}; expected 1 or 3.")
 
-    with Image.open(image_path) as raw_img:
-        if in_channels == 1:
-            img = raw_img.convert('L')
-            transform = transforms.Compose([
-                transforms.Resize((image_size, image_size)),
-                transforms.ToTensor(),
-                transforms.Normalize(mean=[0.5], std=[0.5])
-            ])
-        else:
-            img = raw_img.convert('RGB')
-            transform = transforms.Compose([
-                transforms.Resize((image_size, image_size)),
-                transforms.ToTensor(),
-                transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
-            ])
+    if not image_path or not os.path.isfile(image_path):
+        raise FileNotFoundError(f"MRI image file not found: {image_path}")
 
-        tensor = transform(img).unsqueeze(0)
+    try:
+        with Image.open(image_path) as raw_img:
+            if in_channels == 1:
+                img = raw_img.convert('L')
+                transform = transforms.Compose([
+                    transforms.Resize((image_size, image_size)),
+                    transforms.ToTensor(),
+                    transforms.Normalize(mean=[0.5], std=[0.5])
+                ])
+            else:
+                img = raw_img.convert('RGB')
+                transform = transforms.Compose([
+                    transforms.Resize((image_size, image_size)),
+                    transforms.ToTensor(),
+                    transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
+                ])
+
+            tensor = transform(img).unsqueeze(0)
+    except (UnidentifiedImageError, OSError) as exc:
+        raise ValueError(f"Invalid or unsupported MRI image '{image_path}': {exc}") from exc
+
+    if torch.isnan(tensor).any() or torch.isinf(tensor).any():
+        raise ValueError(f"Normalized MRI tensor for '{image_path}' contains NaN or Inf values.")
     return tensor
 
 

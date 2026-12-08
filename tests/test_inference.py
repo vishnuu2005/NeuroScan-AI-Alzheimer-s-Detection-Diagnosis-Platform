@@ -80,3 +80,19 @@ def test_prediction_low_confidence_warning(tmp_path):
     assert pred_class == "Uncertain"
     assert warning is not None
     assert "Low confidence" in warning
+
+
+def test_transform_image_validation_errors(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        transform_image(str(tmp_path / "missing.png"))
+
+    bad_img = tmp_path / "corrupt.png"
+    bad_img.write_bytes(b"not an image")
+    with pytest.raises(ValueError, match="Invalid or unsupported MRI image"):
+        transform_image(str(bad_img))
+
+    img_path = create_synthetic_image_file(tmp_path)
+    with pytest.raises(ValueError, match="Unsupported in_channels"):
+        transform_image(img_path, in_channels=4)
+    with pytest.raises(ValueError, match="positive integer"):
+        transform_image(img_path, image_size=0)
