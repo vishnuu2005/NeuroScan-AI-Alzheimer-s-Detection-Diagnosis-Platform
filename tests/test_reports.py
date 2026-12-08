@@ -11,6 +11,7 @@ def auth_client():
     app.config['WTF_CSRF_ENABLED'] = False
     with app.test_client() as client:
         with app.app_context():
+            db.create_all()
             unique_email = f"report_user_{uuid.uuid4().hex[:8]}@hospital.org"
             user = User(name="Report Tester", email=unique_email, password="SecurePassword123!")
             db.session.add(user)
@@ -156,3 +157,21 @@ def test_download_report_by_id_authorization(auth_client):
         if u2:
             db.session.delete(u2)
         db.session.commit()
+
+
+def test_generate_report_sanitization_and_custom_timestamp():
+    from datetime import datetime
+    from chatbot.generate_reports import generate_report_stream
+
+    custom_dt = datetime(2026, 5, 14, 10, 30)
+    stream = generate_report_stream(
+        prediction="MildDemented",
+        confidence="not-a-float",
+        all_probs=None,
+        model_version="ResNet18 <v2 & test>",
+        reference_id="NS-&<>-001",
+        report_timestamp=custom_dt
+    )
+    pdf_bytes = stream.read()
+    assert pdf_bytes.startswith(b"%PDF-")
+    assert len(pdf_bytes) > 4000

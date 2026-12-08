@@ -1,6 +1,7 @@
 import os
 import io
 from datetime import datetime
+from xml.sax.saxutils import escape as xml_escape
 from reportlab.lib.pagesizes import letter
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -238,19 +239,40 @@ def generate_report(prediction: str,
                     all_probs: dict,
                     output_path,
                     model_version: str = "ResNet18-Adaptive",
-                    reference_id: str = None):
+                    reference_id: str = None,
+                    report_timestamp: datetime = None):
 
     if isinstance(output_path, str):
         target_dir = os.path.dirname(os.path.abspath(output_path))
         if target_dir:
             os.makedirs(target_dir, exist_ok=True)
 
-    stage  = STAGE_INFO.get(prediction, STAGE_INFO["Unknown / Low Confidence"])
+    safe_prediction = str(prediction or "Unknown / Low Confidence")
+    try:
+        confidence = max(0.0, min(100.0, float(confidence)))
+    except (TypeError, ValueError):
+        confidence = 0.0
+
+    sanitized_probs = {}
+    if isinstance(all_probs, dict):
+        for k, v in all_probs.items():
+            try:
+                sanitized_probs[str(k)] = max(0.0, min(100.0, float(v)))
+            except (TypeError, ValueError):
+                continue
+    if not sanitized_probs:
+        sanitized_probs = {safe_prediction: round(confidence, 2)}
+    all_probs = sanitized_probs
+
+    stage  = STAGE_INFO.get(safe_prediction, STAGE_INFO["Unknown / Low Confidence"])
     accent = stage["accent"]
     accent_light = stage["accent_light"]
     accent_mid   = stage["accent_mid"]
-    now    = datetime.now().strftime("%d %B %Y  ·  %I:%M %p")
-    ref_id = reference_id or f"NSA-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
+    dt_obj = report_timestamp if isinstance(report_timestamp, datetime) else datetime.now()
+    now    = dt_obj.strftime("%d %B %Y  ·  %I:%M %p")
+    ref_id = xml_escape(str(reference_id or f"NSA-{dt_obj.strftime('%Y%m%d-%H%M%S')}"))
+    safe_model_version = xml_escape(str(model_version or "ResNet18-Adaptive"))
+    safe_prediction_xml = xml_escape(safe_prediction)
 
     # Inner margins (header + footer consume space)
     doc = SimpleDocTemplate(
@@ -297,7 +319,7 @@ def generate_report(prediction: str,
                   f'<b>{ref_id}</b>',
                   S("md", fontSize=8, textColor=SLATE)),
         Paragraph(f'<font color="#64748b" size="8">Inference Model</font><br/>'
-                  f'<b>{model_version}</b>', S("md", fontSize=8, textColor=SLATE)),
+                  f'<b>{safe_model_version}</b>', S("md", fontSize=8, textColor=SLATE)),
     ]]
     meta_tbl = Table(meta_data, colWidths=[W/3]*3)
     meta_tbl.setStyle(TableStyle([
@@ -319,7 +341,7 @@ def generate_report(prediction: str,
     accent_hex = "#" + "".join(f"{int(v*255):02x}" for v in [accent.red, accent.green, accent.blue])
     card_pred = Table(
         [[Paragraph("CLASSIFICATION", LABEL)],
-         [Paragraph(f'<b>{prediction}</b>',
+         [Paragraph(f'<b>{safe_prediction_xml}</b>',
                     S("cls", fontName="Helvetica-Bold", fontSize=15, textColor=accent, leading=20))]],
         colWidths=[2*inch]
     )
@@ -607,7 +629,8 @@ def generate_report_stream(prediction: str,
                            confidence: float,
                            all_probs: dict,
                            model_version: str = "ResNet18-Adaptive",
-                           reference_id: str = None) -> io.BytesIO:
+                           reference_id: str = None,
+                           report_timestamp: datetime = None) -> io.BytesIO:
     """
     Builds the clinical PDF report directly in-memory and returns a seeked BytesIO buffer.
     Eliminates disk I/O bottlenecks and temporary file cleanups during client report streaming.
@@ -619,7 +642,8 @@ def generate_report_stream(prediction: str,
         all_probs=all_probs,
         output_path=buffer,
         model_version=model_version,
-        reference_id=reference_id
+        reference_id=reference_id,
+        report_timestamp=report_timestamp
     )
     buffer.seek(0)
     return buffer
