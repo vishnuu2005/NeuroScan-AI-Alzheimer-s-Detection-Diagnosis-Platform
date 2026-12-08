@@ -89,14 +89,14 @@
     </div>
   </aside>
 
-  <main class="main">
+  <main class="main" role="main" aria-label="Patient MRI Scan History">
     <div class="page-header">
       <div>
         <div class="page-title">Scan History</div>
         <div class="page-sub">All MRI scans analysed under your account</div>
       </div>
-      <a href="/" style="background:linear-gradient(135deg,var(--accent),var(--accent2));color:white;border:none;border-radius:8px;padding:.6rem 1.2rem;font-family:'Syne',sans-serif;font-size:.85rem;font-weight:600;cursor:pointer;text-decoration:none;display:flex;align-items:center;gap:.5rem;">
-        <i class="fas fa-plus"></i> New Scan
+      <a href="/" aria-label="Start a new MRI scan analysis" style="background:linear-gradient(135deg,var(--accent),var(--accent2));color:white;border:none;border-radius:8px;padding:.6rem 1.2rem;font-family:'Syne',sans-serif;font-size:.85rem;font-weight:600;cursor:pointer;text-decoration:none;display:flex;align-items:center;gap:.5rem;">
+        <i class="fas fa-plus" aria-hidden="true"></i> New Scan
       </a>
     </div>
 
@@ -155,9 +155,9 @@
         </tbody>
       </table>
       {% else %}
-      <div class="empty-state">
-        <i class="fas fa-brain"></i>
-        <p>No scans yet. <a href="/" style="color:var(--accent)">Upload your first MRI scan</a> to get started.</p>
+      <div class="empty-state" role="status" aria-live="polite">
+        <i class="fas fa-brain" aria-hidden="true"></i>
+        <p>No scans yet. <a href="/" aria-label="Upload your first MRI scan" style="color:var(--accent)">Upload your first MRI scan</a> to get started.</p>
       </div>
       {% endif %}
     </div>
