@@ -21,6 +21,7 @@ from groq import Groq
 from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import event
 
 try:
     from .inference import load_model, predict, transform_image, warmup_model
@@ -102,6 +103,22 @@ else:
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 db = SQLAlchemy(app)
+
+
+def _configure_sqlite_pragmas(dbapi_connection, connection_record):
+    """Enable SQLite foreign key constraints and WAL concurrency on file-backed DBs."""
+    try:
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute("PRAGMA synchronous=NORMAL")
+        cursor.close()
+    except Exception:
+        pass
+
+
+with app.app_context():
+    if app.config['SQLALCHEMY_DATABASE_URI'].startswith('sqlite'):
+        event.listen(db.engine, "connect", _configure_sqlite_pragmas)
 
 def init_db(application=app):
     """Initialize database tables and run automatic migrations within application context."""

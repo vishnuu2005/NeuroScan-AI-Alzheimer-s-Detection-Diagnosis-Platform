@@ -7,6 +7,7 @@ from chatbot.app import app, db, User, Scan, ChatSession, ChatMessage
 def test_user():
     app.config['TESTING'] = True
     with app.app_context():
+        db.create_all()
         unique_email = f"user_{uuid.uuid4().hex[:8]}@hospital.org"
         user = User(name="Database Test User", email=unique_email, password="HashedPassword123!")
         db.session.add(user)
@@ -99,3 +100,9 @@ def test_chat_session_and_message_relationship(test_user):
     db.session.delete(chat_sess)
     db.session.commit()
     assert ChatMessage.query.get(msg1_id) is None
+
+
+def test_sqlite_foreign_keys_enabled(test_user):
+    row = db.session.execute(db.text("PRAGMA foreign_keys")).fetchone()
+    assert row is not None
+    assert row[0] == 1
