@@ -1,4 +1,9 @@
 # NeuroScan AI - Application Launcher (Windows 11)
+param(
+    [string]$BindHost = "127.0.0.1",
+    [int]$Port = 5000
+)
+
 $ErrorActionPreference = "Stop"
 
 $ProjectRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
@@ -14,5 +19,5 @@ if (-not (Test-Path $VenvPython)) {
     $VenvPython = "python"
 }
 
-Write-Host "Starting NeuroScan AI on http://127.0.0.1:5000 ..." -ForegroundColor Cyan
-& $VenvPython -m chatbot.app
+Write-Host "Starting NeuroScan AI on http://${BindHost}:${Port} ..." -ForegroundColor Cyan
+& $VenvPython -m flask --app chatbot.app run --host=$BindHost --port=$Port
