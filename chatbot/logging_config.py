@@ -71,3 +71,25 @@ def log_clinical_event(event_type, user_id=None, details=None):
     user_str = f'"user_id": {user_id}' if user_id is not None else '"user_id": "anonymous"'
     details_str = f', "details": "{details}"' if details else ''
     audit_logger.info(f'"event_type": "{event_type}", {user_str}{details_str}')
+
+
+def build_audit_record(event_type, user_id=None, details=None, status="ok"):
+    """
+    Builds a normalized, JSON-serializable clinical audit event dictionary
+    with UTC timestamp, sanitized event_type, and bounded details text.
+    """
+    from datetime import datetime, timezone
+
+    clean_event = str(event_type or "UNKNOWN_EVENT").strip().upper()[:64]
+    clean_status = str(status or "ok").strip().lower()[:16]
+    record = {
+        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "event_type": clean_event,
+        "user_id": user_id if user_id is not None else "anonymous",
+        "status": clean_status,
+    }
+    if details is not None:
+        clean_details = " ".join(str(details).splitlines()).strip()[:500]
+        if clean_details:
+            record["details"] = clean_details
+    return record
