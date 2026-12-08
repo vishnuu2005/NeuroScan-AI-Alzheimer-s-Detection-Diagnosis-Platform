@@ -79,3 +79,28 @@ def prepare_chart_dataset(all_probs, predicted_stage=None):
         "bg_colors": bg_colors,
         "border_colors": border_colors
     }
+
+
+def normalize_stage_probabilities(raw_probs):
+    """
+    Normalizes raw stage probability values across CLINICAL_ORDER so they are
+    non-negative, finite, and sum to 100.0 (when total > 0).
+    """
+    import math
+
+    cleaned = {}
+    for stage in CLINICAL_ORDER:
+        val = (raw_probs or {}).get(stage, 0.0)
+        try:
+            num = float(val)
+        except (TypeError, ValueError):
+            num = 0.0
+        if math.isnan(num) or math.isinf(num) or num < 0.0:
+            num = 0.0
+        cleaned[stage] = num
+
+    total = sum(cleaned.values())
+    if total <= 0.0:
+        return {stage: 0.0 for stage in CLINICAL_ORDER}
+
+    return {stage: round((val / total) * 100.0, 2) for stage, val in cleaned.items()}
