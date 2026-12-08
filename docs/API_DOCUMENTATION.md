@@ -203,3 +203,26 @@ On all `/api/*` routes and requests with `Accept: application/json`, errors (`40
   "details": "Optional diagnostic details"
 }
 ```
+
+---
+
+## 5. Bearer Token Authentication & Clinical Reference
+
+### `Authorization: Bearer <token>`
+REST API clients may authenticate using stateless HMAC-SHA256 bearer tokens generated via `chatbot.auth_tokens.generate_api_token`:
+
+```http
+Authorization: Bearer <header>.<payload>.<signature>
+```
+
+Expired or tampered tokens return `401 Unauthorized` with the standard JSON error payload.
+
+### `GET /api/stages`
+Returns the structured Global Deterioration Scale (GDS) clinical staging reference (`GDS_STAGES`) for supported NeuroScan classifications.
+
+- **Response (`200 OK`):**
+  ```json
+  {
+    "stages": ["NonDemented", "VeryMildDemented", "MildDemented", "ModerateDemented", "Uncertain"]
+  }
+  ```
