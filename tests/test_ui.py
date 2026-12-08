@@ -35,6 +35,9 @@ def test_login_page_renders():
         assert 'name="email"' in html
         assert 'name="password"' in html
         assert 'viewport' in html
+        assert 'role="tablist"' in html
+        assert 'minlength="8"' in html
+        assert 'autocomplete="new-password"' in html
 
 def test_dashboard_renders(auth_client):
     client, _ = auth_client
