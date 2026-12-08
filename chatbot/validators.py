@@ -26,6 +26,21 @@ MAGIC_NUMBERS = {
     'tiff': [b'II*\x00', b'MM\x00*']
 }
 
+FORMAT_MIME_TYPES = {
+    'png': 'image/png',
+    'jpg': 'image/jpeg',
+    'jpeg': 'image/jpeg',
+    'webp': 'image/webp',
+    'tif': 'image/tiff',
+    'tiff': 'image/tiff',
+}
+
+
+def get_mime_type_for_format(fmt: str) -> str:
+    """Returns canonical MIME type for an allowed MRI image format or extension."""
+    key = str(fmt or "").lstrip(".").strip().lower()
+    return FORMAT_MIME_TYPES.get(key, "application/octet-stream")
+
 def allowed_file(filename):
     """Check if file extension is among permitted types."""
     if not filename or '.' not in filename:
