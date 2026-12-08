@@ -123,6 +123,12 @@ STAGE_INFO = {
 # Add 'Uncertain' alias pointing to the inconclusive specification
 STAGE_INFO["Uncertain"] = STAGE_INFO["Unknown / Low Confidence"]
 
+
+def get_stage_report_config(prediction: str) -> dict:
+    """Safely retrieves PDF stage styling and clinical guidance with Uncertain fallback."""
+    key = str(prediction or "").strip()
+    return STAGE_INFO.get(key, STAGE_INFO["Unknown / Low Confidence"])
+
 ABOUT_ALZHEIMERS = (
     "Alzheimer's disease is a progressive neurological disorder and the most common cause of dementia, "
     "accounting for 60–80% of all dementia cases worldwide. It causes brain cells to degenerate and die, leading to "
