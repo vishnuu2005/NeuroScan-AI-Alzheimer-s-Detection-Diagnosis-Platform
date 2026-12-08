@@ -33,6 +33,7 @@ Write-Host "[3/4] Installing dependencies from requirements.txt..." -ForegroundC
 Write-Host "[4/4] Verifying required runtime directories..." -ForegroundColor Yellow
 $dirs = @(
     (Join-Path $PSScriptRoot "..\models"),
+    (Join-Path $PSScriptRoot "..\logs"),
     (Join-Path $PSScriptRoot "..\chatbot\static\uploads"),
     (Join-Path $PSScriptRoot "..\chatbot\static\reports"),
     (Join-Path $PSScriptRoot "..\chatbot\instance"),
@@ -44,6 +45,13 @@ foreach ($dir in $dirs) {
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
         Write-Host "  + Created $dir" -ForegroundColor DarkGray
     }
+}
+
+$envFile = Join-Path $PSScriptRoot "..\.env"
+$envTemplate = Join-Path $PSScriptRoot "..\.env.example"
+if ((-not (Test-Path $envFile)) -and (Test-Path $envTemplate)) {
+    Copy-Item $envTemplate $envFile
+    Write-Host "  + Created .env from .env.example template" -ForegroundColor Green
 }
 
 Write-Host "==========================================================" -ForegroundColor Cyan
