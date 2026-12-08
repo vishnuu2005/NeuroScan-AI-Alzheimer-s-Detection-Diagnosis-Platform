@@ -749,6 +749,36 @@ def delete_chat(session_id):
     db.session.commit()
     return jsonify({'status': 'deleted'})
 
+@app.route('/health', methods=['GET'])
+@app.route('/api/health', methods=['GET'])
+def health_check():
+    """System health and clinical readiness probe."""
+    db_status = "ok"
+    try:
+        db.session.execute(db.text("SELECT 1"))
+    except Exception as exc:
+        app.logger.error(f"Healthcheck DB failure: {exc}")
+        db_status = "unavailable"
+
+    model_ready = alz_model is not None
+    in_ch = getattr(alz_model, 'in_channels', 3) if model_ready else None
+
+    payload = {
+        "status": "healthy" if db_status == "ok" and model_ready else "degraded",
+        "version": "2.0.0",
+        "timestamp": datetime.utcnow().isoformat() + "Z",
+        "database": db_status,
+        "model": {
+            "status": "ready" if model_ready else "unavailable",
+            "architecture": f"ResNet18-{in_ch}ch" if model_ready else None,
+            "classes": classes,
+        },
+        "clinical_ai_service": "connected" if (client and USE_GROQ) else "fallback_only",
+    }
+    status_code = 200 if payload["status"] == "healthy" else 503
+    return jsonify(payload), status_code
+
+
 @app.route('/uploads/<path:filename>')
 @login_required
 def serve_upload(filename):
