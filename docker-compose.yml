@@ -1,0 +1,16 @@
+services:
+  neuroscan:
+    build: .
+    container_name: neuroscan-ai
+    ports:
+      - "5000:5000"
+    env_file:
+      - .env
+    volumes:
+      - neuroscan_instance:/app/instance
+      - neuroscan_logs:/app/logs
+    restart: unless-stopped
+
+volumes:
+  neuroscan_instance:
+  neuroscan_logs:
