@@ -2,6 +2,7 @@
 Visualization and Formatting Helpers for NeuroScan AI.
 Provides clinical label formatting, risk tier assignment, and sanitized Chart.js datasets.
 """
+import math
 
 CLINICAL_LABELS = {
     "NonDemented": "Non-Demented",
@@ -79,3 +80,45 @@ def prepare_chart_dataset(all_probs, predicted_stage=None):
         "bg_colors": bg_colors,
         "border_colors": border_colors
     }
+
+
+def compute_prediction_entropy(all_probs):
+    """
+    Computes normalized Shannon entropy (0.0 = completely certain, 1.0 = uniform uncertainty)
+    across the predicted probability distribution.
+    """
+    if not isinstance(all_probs, dict) or len(all_probs) < 2:
+        return 0.0
+    probs = []
+    for v in all_probs.values():
+        try:
+            fv = float(v)
+            if fv > 0:
+                probs.append(fv)
+        except (TypeError, ValueError):
+            continue
+    total = sum(probs)
+    if total <= 0 or len(probs) < 2:
+        return 0.0
+    normalized = [p / total for p in probs]
+    entropy = -sum(p * math.log2(p) for p in normalized if p > 0)
+    max_entropy = math.log2(len(all_probs))
+    return round(entropy / max_entropy, 4) if max_entropy > 0 else 0.0
+
+
+def get_top_k_predictions(all_probs, k=2):
+    """Returns the top-k predicted stages sorted by descending probability."""
+    if not isinstance(all_probs, dict) or not all_probs or k <= 0:
+        return []
+    ranked = []
+    for stage, score in all_probs.items():
+        try:
+            ranked.append({
+                "stage": str(stage),
+                "label": format_stage_label(str(stage)),
+                "probability": round(float(score), 2),
+            })
+        except (TypeError, ValueError):
+            continue
+    ranked.sort(key=lambda item: item["probability"], reverse=True)
+    return ranked[:k]

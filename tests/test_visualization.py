@@ -1,6 +1,13 @@
 import json
 import pytest
-from chatbot.formatters import format_stage_label, get_risk_tier, prepare_chart_dataset, CLINICAL_ORDER
+from chatbot.formatters import (
+    format_stage_label,
+    get_risk_tier,
+    prepare_chart_dataset,
+    compute_prediction_entropy,
+    get_top_k_predictions,
+    CLINICAL_ORDER,
+)
 
 def test_format_stage_label():
     assert format_stage_label("NonDemented") == "Non-Demented"
@@ -56,3 +63,16 @@ def test_chart_dataset_sanitization():
     dumped = json.dumps(ds)
     loaded = json.loads(dumped)
     assert len(loaded["values"]) == 2
+
+
+def test_entropy_and_top_k_predictions():
+    uniform = {"NonDemented": 25.0, "VeryMildDemented": 25.0, "MildDemented": 25.0, "ModerateDemented": 25.0}
+    assert compute_prediction_entropy(uniform) == 1.0
+
+    confident = {"NonDemented": 99.0, "VeryMildDemented": 0.5, "MildDemented": 0.5, "ModerateDemented": 0.0}
+    assert compute_prediction_entropy(confident) < 0.2
+
+    top2 = get_top_k_predictions({"NonDemented": 72.5, "VeryMildDemented": 20.1, "MildDemented": 7.4}, k=2)
+    assert len(top2) == 2
+    assert top2[0]["stage"] == "NonDemented"
+    assert top2[1]["stage"] == "VeryMildDemented"
