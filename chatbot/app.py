@@ -592,14 +592,45 @@ def chat():
     return jsonify({'response': response, 'status': 'success', 'timestamp': datetime.utcnow().isoformat() + 'Z'}), 200
 
 
+def _query_user_scans(user_id, page=1, per_page=12, sort_by='created_at', order='desc', stage=None, max_per_page=50):
+    """Query paginated, sorted, and optionally stage-filtered scans strictly scoped to user_id."""
+    safe_page = max(1, page if isinstance(page, int) else 1)
+    safe_per_page = max(1, min(max_per_page, per_page if isinstance(per_page, int) else 12))
+
+    sort_columns = {
+        'created_at': Scan.created_at,
+        'confidence': Scan.confidence,
+        'prediction': Scan.prediction,
+    }
+    sort_col = sort_columns.get(sort_by, Scan.created_at)
+    sort_expr = sort_col.asc() if str(order).lower() == 'asc' else sort_col.desc()
+
+    query = Scan.query.filter_by(user_id=user_id)
+    if stage and stage.lower() != 'all':
+        query = query.filter(Scan.prediction == stage)
+
+    return query.order_by(sort_expr, Scan.id.desc()).paginate(
+        page=safe_page, per_page=safe_per_page, error_out=False
+    )
+
+
 @app.route('/api/scans', methods=['GET'])
 @login_required
 def api_get_scans():
-    """Retrieve the authenticated clinician's scan records as JSON."""
+    """Retrieve the authenticated clinician's scan records as paginated, sortable JSON."""
     user = current_user()
-    scans = Scan.query.filter_by(user_id=user.id).order_by(Scan.created_at.desc()).limit(50).all()
+    page = request.args.get('page', 1, type=int)
+    per_page = request.args.get('per_page', 50, type=int)
+    sort_by = request.args.get('sort_by', 'created_at', type=str)
+    order = request.args.get('order', 'desc', type=str)
+    stage = request.args.get('stage', default=None, type=str)
+
+    pagination = _query_user_scans(
+        user.id, page=page, per_page=per_page,
+        sort_by=sort_by, order=order, stage=stage, max_per_page=100
+    )
     results = []
-    for s in scans:
+    for s in pagination.items:
         try:
             probs = json.loads(s.all_probs) if s.all_probs else {}
         except Exception:
@@ -614,7 +645,16 @@ def api_get_scans():
             'model_version': getattr(s, 'model_version', 'ResNet18'),
             'created_at': s.created_at.isoformat() if s.created_at else None
         })
-    return jsonify({'scans': results, 'count': len(results)}), 200
+    return jsonify({
+        'scans': results,
+        'count': len(results),
+        'total': pagination.total,
+        'page': pagination.page,
+        'per_page': pagination.per_page,
+        'pages': pagination.pages,
+        'sort_by': sort_by if sort_by in {'created_at', 'confidence', 'prediction'} else 'created_at',
+        'order': 'asc' if str(order).lower() == 'asc' else 'desc',
+    }), 200
 
 
 @app.route('/api/scans/<int:scan_id>', methods=['GET'])
@@ -706,11 +746,26 @@ def reports():
 @app.route('/history')
 @login_required
 def history():
-    user  = current_user()
-    page  = request.args.get('page', 1, type=int)
+    user = current_user()
+    page = request.args.get('page', 1, type=int)
     per_page = request.args.get('per_page', 12, type=int)
-    pagination = Scan.query.filter_by(user_id=user.id).order_by(Scan.created_at.desc()).paginate(page=page, per_page=per_page, error_out=False)
-    return render_template('history.html', current_user=user, scans=pagination.items, pagination=pagination)
+    sort_by = request.args.get('sort_by', 'created_at', type=str)
+    order = request.args.get('order', 'desc', type=str)
+    stage = request.args.get('stage', default=None, type=str)
+
+    pagination = _query_user_scans(
+        user.id, page=page, per_page=per_page,
+        sort_by=sort_by, order=order, stage=stage, max_per_page=50
+    )
+    return render_template(
+        'history.html',
+        current_user=user,
+        scans=pagination.items,
+        pagination=pagination,
+        sort_by=sort_by,
+        order=order,
+        stage=stage,
+    )
 
 @app.route('/delete_scan/<int:scan_id>', methods=['POST'])
 @login_required

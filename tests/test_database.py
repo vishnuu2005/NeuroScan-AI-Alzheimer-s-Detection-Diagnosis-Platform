@@ -7,6 +7,7 @@ from chatbot.app import app, db, User, Scan, ChatSession, ChatMessage
 def test_user():
     app.config['TESTING'] = True
     with app.app_context():
+        db.create_all()
         unique_email = f"user_{uuid.uuid4().hex[:8]}@hospital.org"
         user = User(name="Database Test User", email=unique_email, password="HashedPassword123!")
         db.session.add(user)
@@ -99,3 +100,48 @@ def test_chat_session_and_message_relationship(test_user):
     db.session.delete(chat_sess)
     db.session.commit()
     assert ChatMessage.query.get(msg1_id) is None
+
+
+def test_patient_history_pagination_sorting_and_isolation(test_user):
+    app.config['TESTING'] = True
+    with app.app_context():
+        other_user = User(
+            name="Other Clinician",
+            email=f"other_{uuid.uuid4().hex[:8]}@hospital.org",
+            password="OtherPassword123!"
+        )
+        db.session.add(other_user)
+        db.session.commit()
+        other_id = other_user.id
+
+        dummy_probs = json.dumps({"NonDemented": 80.0})
+        db.session.add_all([
+            Scan(user_id=test_user.id, prediction="NonDemented", confidence=91.0, all_probs=dummy_probs),
+            Scan(user_id=test_user.id, prediction="MildDemented", confidence=64.5, all_probs=dummy_probs),
+            Scan(user_id=test_user.id, prediction="ModerateDemented", confidence=82.0, all_probs=dummy_probs),
+            Scan(user_id=other_id, prediction="VeryMildDemented", confidence=99.9, all_probs=dummy_probs),
+        ])
+        db.session.commit()
+
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess['user_id'] = test_user.id
+
+    # Pagination & sorting by confidence ascending
+    resp = client.get('/api/scans?page=1&per_page=2&sort_by=confidence&order=asc')
+    assert resp.status_code == 200
+    data = resp.get_json()
+    assert data['total'] == 3
+    assert data['count'] == 2
+    assert data['pages'] == 2
+    assert [s['confidence'] for s in data['scans']] == [64.5, 82.0]
+
+    # Stage filter + strict user isolation (other_user's VeryMildDemented scan must not appear)
+    resp_filtered = client.get('/api/scans?stage=VeryMildDemented')
+    assert resp_filtered.status_code == 200
+    assert resp_filtered.get_json()['total'] == 0
+
+    # History HTML route with sorting
+    resp_html = client.get('/history?sort_by=confidence&order=desc&page=1')
+    assert resp_html.status_code == 200
+    assert b'91.0' in resp_html.data
