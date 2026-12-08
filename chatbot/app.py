@@ -27,14 +27,14 @@ try:
     from .generate_reports import generate_report, generate_report_stream
     from .validators import validate_mri_image, allowed_file, safe_remove, ALLOWED_EXTENSIONS
     from .formatters import get_risk_tier, format_stage_label, prepare_chart_dataset
-    from .clinical_ai import CLINICAL_SYSTEM_PROMPT, generate_local_clinical_response
+    from .clinical_ai import CLINICAL_SYSTEM_PROMPT, GDS_STAGES, generate_local_clinical_response
     from .logging_config import configure_logging, log_clinical_event
 except ImportError:
     from inference import load_model, predict, transform_image, warmup_model
     from generate_reports import generate_report, generate_report_stream
     from validators import validate_mri_image, allowed_file, safe_remove, ALLOWED_EXTENSIONS
     from formatters import get_risk_tier, format_stage_label, prepare_chart_dataset
-    from clinical_ai import CLINICAL_SYSTEM_PROMPT, generate_local_clinical_response
+    from clinical_ai import CLINICAL_SYSTEM_PROMPT, GDS_STAGES, generate_local_clinical_response
     from logging_config import configure_logging, log_clinical_event
 
 load_dotenv()
@@ -590,6 +590,12 @@ def chat():
         return api_error('Message content cannot be empty', 400)
     response = generate_chatbot_response(user_message)
     return jsonify({'response': response, 'status': 'success', 'timestamp': datetime.utcnow().isoformat() + 'Z'}), 200
+
+
+@app.route('/api/stages', methods=['GET'])
+def api_get_stages():
+    """Return reference GDS Alzheimer's clinical staging guidelines as JSON."""
+    return jsonify({'stages': GDS_STAGES, 'count': len(GDS_STAGES)}), 200
 
 
 @app.route('/api/scans', methods=['GET'])
